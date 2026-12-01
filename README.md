@@ -69,7 +69,8 @@ Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server's `.env` to ena
 | POST | `/api/v1/images/collect-urls` | Download up to 100 allowlisted image URLs in one batch |
 | POST | `/api/v1/images/candidates` | Upload/process an image candidate |
 | POST | `/api/v1/images/candidates/batch` | Upload up to 100 loose image files |
-| GET | `/api/v1/images/candidates` | List staged candidates |\n| GET | `/api/v1/images/export` | Download approved images with a rights/source manifest |
+| GET | `/api/v1/images/candidates` | List staged candidates |
+| GET | `/api/v1/images/export` | Download approved images with source and rights manifest |\n| GET | `/api/v1/images/export` | Download approved images with a rights/source manifest |
 | GET | `/api/v1/images/candidates/{id}/file` | Retrieve staged WebP |
 | POST | `/api/v1/images/candidates/{id}/suggest-match` | Suggest master products from an image filename |
 | POST | `/api/v1/images/candidates/{id}/review` | Approve for controlled export or reject |
