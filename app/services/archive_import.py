@@ -1,3 +1,4 @@
+import io
 import zipfile
 from pathlib import PurePosixPath
 
@@ -6,8 +7,6 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
 
 def list_archive_images(archive_bytes: bytes, max_entries: int = 5000, max_uncompressed_bytes: int = 500 * 1024 * 1024) -> list[dict]:
-    import io
-
     results = []
     total_size = 0
     with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
