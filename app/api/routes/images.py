@@ -90,6 +90,8 @@ async def collect_image_from_url(
     rights_note: str | None = Form(default=None),
     suggested_product_id: str | None = Form(default=None),
 ) -> dict:
+    if rights_status not in {"unknown", "licensed", "permission_granted", "public_domain", "internal_asset"}:
+        raise HTTPException(status_code=422, detail="Invalid image usage-rights status.")
     settings = get_settings()
     allowed_hosts = {
         host.strip().casefold()
