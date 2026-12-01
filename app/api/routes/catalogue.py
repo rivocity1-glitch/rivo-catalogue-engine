@@ -1,7 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.core.security import require_admin_api_key, require_customer_api_key, require_vendor_api_key
-from app.schemas.catalogue import ProductMatchBatchRequest, ProductMatchRequest, ProductSearchRequest
+from app.core.security import (
+    require_admin_api_key,
+    require_customer_api_key,
+    require_vendor_api_key,
+)
+from app.schemas.catalogue import (
+    ProductMatchBatchRequest,
+    ProductMatchRequest,
+    ProductSearchRequest,
+)
 from app.services.matching import match_decision, rank_matches
 from app.services.supabase_catalogue import CatalogueNotConfigured, SupabaseCatalogue
 
