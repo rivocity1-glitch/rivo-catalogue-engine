@@ -1,83 +1,86 @@
 # Rivo Catalogue Engine
 
-A standalone catalogue intelligence service for RivoCity. It will provide shared product search, product-name normalization, alias matching, image candidate processing, and catalogue APIs for Rivo Admin, Vendor Portal, and Customer App.
+Standalone Python service for RivoCity catalogue search, product normalization, matching, and image-candidate processing.
 
-## Current status
+## Implemented in V1
 
-**Foundation phase.** This repository contains the initial FastAPI service skeleton and health-check endpoint. Product search, image collection, matching, and Supabase integration are not implemented yet.
+- FastAPI service and public health endpoint.
+- Product-name normalization with common unit and Indian retail spelling variants.
+- Match scoring by barcode, SKU, normalized name, aliases, fuzzy name, brand, and pack size.
+- Read-only Supabase adapter for existing `universal_products` and `universal_product_aliases` tables.
+- Image upload, validation, square 1000x1000 WebP conversion, SHA-256 and perceptual duplicate detection.
+- Local SQLite staging queue for image candidates (temporary workflow data only).
+- Candidate review metadata and image retrieval.
+- ZIP archive inspection.
+- API-key protection for non-health API routes.
 
-## Architecture principles
+## Deliberately not implemented yet
 
-- **Supabase remains the source of truth** for approved master products, aliases, and approved image metadata.
-- This service owns processing and intelligence workflows; it must not create a second permanent product catalogue.
-- Admin approval is required before an imported image or product candidate becomes part of the approved catalogue.
-- Vendor-specific images remain separate from shared master-catalogue images.
-- Never expose Supabase service-role credentials to client applications.
-- Keep source URL, attribution, and usage-rights status with every imported image candidate. A publicly accessible image is not automatically licensed for reuse.
+- Writing approved images or aliases to Supabase.
+- Supabase Storage bucket creation or policy changes.
+- Automatic crawling/downloading from brand websites.
+- In-service 7z extraction (extract with 7-Zip first).
+- Admin/Vendor/Customer application integration.
+- Production deployment and end-to-end verification.
 
-## Planned modules
+These require live Supabase schema/RLS/Storage verification and image usage-rights confirmation. The engine does not create a second permanent product catalogue.
 
-| Module | Responsibility |
-|---|---|
-| Search | Search approved products by name, brand, barcode, and aliases |
-| Normalization | Normalize spelling, units, pack sizes, and common naming variations |
-| Matching | Score possible matches and return confidence/reasons |
-| Image ingestion | Import image candidates from authorized files and sources |
-| Image processing | Validate, resize, convert, and calculate image hashes |
-| Review workflow | Submit candidates for Admin approval |
-| Supabase adapter | Read/write the existing Rivo catalogue schema |
+## Windows setup
 
-## Local setup
-
-Requires Python 3.11 or newer.
-
-```bash
-python -m venv .venv
-```
-
-Windows PowerShell:
+Requires Python 3.11+.
 
 ```powershell
+git clone https://github.com/rivocity1-glitch/rivo-catalogue-engine.git
+cd rivo-catalogue-engine
+python -m venv .venv
 .venv\Scripts\Activate.ps1
-```
-
-Install the project:
-
-```bash
 python -m pip install --upgrade pip
 pip install -e ".[dev]"
-```
-
-Create a local environment file:
-
-```powershell
 Copy-Item .env.example .env
-```
-
-Run the API:
-
-```bash
 uvicorn app.main:app --reload
 ```
 
-OpenAPI documentation is available at http://127.0.0.1:8000/docs.
-
-## Initial endpoint
-
-- `GET /health` — confirms that the API process is running.
-
-This endpoint does not yet verify Supabase connectivity.
-
-## Tests
-
-```bash
-pytest
-```
+API docs: http://127.0.0.1:8000/docs
 
 ## Configuration
 
-See [.env.example](.env.example). Do not commit real credentials or production secrets.
+Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server's `.env` to enable live catalogue search. Never place the service-role key in a mobile app or browser bundle. Set `RIVO_ENGINE_API_KEY` for remote access; production refuses to start without it. Remote app servers send it as `X-Rivo-Engine-Key`.
 
-## Integration rule
+## API
 
-Before implementing catalogue queries or database writes, inspect the actual Rivo Supabase schema and existing policies. Do not assume table columns, permissions, or storage bucket names.
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | Process health |
+| POST | `/api/v1/normalize` | Normalize product name and extract pack size |
+| POST | `/api/v1/search` | Search/rank approved Supabase catalogue products |
+| POST | `/api/v1/matches` | Match an imported/vendor product against the master catalogue |
+| POST | `/api/v1/images/candidates` | Upload/process an image candidate |
+| GET | `/api/v1/images/candidates` | List staged candidates |
+| GET | `/api/v1/images/candidates/{id}/file` | Retrieve staged WebP |
+| POST | `/api/v1/images/candidates/{id}/review` | Approve for controlled export or reject |
+| POST | `/api/v1/images/archives/inspect` | Inspect a ZIP for supported image files |
+
+## Tests
+
+```powershell
+pytest
+ruff check .
+```
+
+## Existing Supabase contract observed in Vendor Portal
+
+The existing smart-import pipeline references:
+- `universal_products(id,name,brand,category_id,barcode,manufacturer,weight,source_catalogue_id,image_url)`
+- `universal_product_aliases(universal_product_id,alias)`
+- `universal_product_images(universal_product_id,image_url,is_primary,created_at)`
+
+The adapter reads the first two tables only. Before adding writes, verify actual live definitions, constraints, RLS policies, Storage bucket and access policies. Frontend code is not proof of live database permissions.
+
+## Roadmap
+
+1. Verify live Supabase schema and security policies.
+2. Add approved image export to the verified master-image bucket and image metadata table.
+3. Add safe bulk import from CSV + image archives (including 7z).
+4. Add authorized brand/distributor sources where image reuse is permitted.
+5. Build Admin review UI and integrate Vendor Portal matching and Customer App search.
+6. Run end-to-end tests before enabling production traffic.
