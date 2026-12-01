@@ -1,4 +1,4 @@
-import asyncio
+import asyncio  # noqa: I001
 import ipaddress
 import socket
 from pathlib import PurePosixPath
