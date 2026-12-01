@@ -11,7 +11,7 @@ This document records the current integration design and implementation boundari
 | Customer backend | RIVO_ENGINE_CUSTOMER_KEY | Approved master-catalogue search |
 | Legacy/shared backend | RIVO_ENGINE_API_KEY | Compatibility access; avoid when separate role keys are configured |
 
-Engine keys and the Supabase service-role key must never be placed in a browser bundle or mobile app. Rivo clients call the `catalogue-engine-proxy` Supabase Edge Function, which authenticates the Supabase session, verifies the caller in the `vendors`, `customers`, or `admin_users` table, and adds the Engine key server-side.
+Engine keys and the Supabase service-role key must never be placed in a browser bundle or mobile app. Rivo clients call the `catalogue-engine-proxy` Supabase Edge Function, which authenticates the Supabase session, verifies the caller in the `vendors`, `customers`, or `admin_users` table (Admin actions require the `super_admin` role), and adds the Engine key server-side.
 
 ## Vendor Portal
 
