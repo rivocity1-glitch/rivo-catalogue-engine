@@ -73,7 +73,7 @@ Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server's `.env` to ena
 | GET | `/api/v1/images/export` | Download approved images with source and rights manifest |
 | GET | `/api/v1/images/candidates/{id}/file` | Retrieve staged WebP |
 | POST | `/api/v1/images/candidates/{id}/suggest-match` | Suggest master products from an image filename |
-| POST | `/api/v1/images/candidates/{id}/review` | Approve for controlled export or reject |
+| POST | `/api/v1/images/candidates/{id}/review` | Approve, reject, or mark published after Admin confirms Supabase write |
 | POST | `/api/v1/images/archives/inspect` | Inspect a ZIP for supported image files |
 | POST | `/api/v1/images/archives/import` | Process up to 100 images from a ZIP into staging |
 
