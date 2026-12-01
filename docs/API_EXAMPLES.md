@@ -35,6 +35,21 @@ First add the exact image host to IMAGE_SOURCE_ALLOWED_HOSTS in .env and restart
 
 Only user-supplied HTTPS image URLs from allowlisted hosts are fetched. Redirects are rejected. The candidate remains pending until usage rights are verified and an Admin reviews it.
 
+## Collect a batch of approved image URLs
+
+    $headers = @{ "X-Rivo-Engine-Key" = "YOUR_ENGINE_KEY" }
+    $body = @{
+      source = "authorized manufacturer image feed"
+      rights_status = "unknown"
+      urls = @(
+        "https://images.example.com/item-a.webp",
+        "https://images.example.com/item-b.webp"
+      )
+    } | ConvertTo-Json
+    Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/images/collect-urls" -Headers $headers -ContentType "application/json" -Body $body
+
+All hosts must be exact entries in IMAGE_SOURCE_ALLOWED_HOSTS. The collector rejects redirects and non-public DNS results. It downloads only the supplied image URLs; it does not crawl pages.
+
 ## Upload a single image candidate
 
     curl.exe -X POST "http://127.0.0.1:8000/api/v1/images/candidates" -H "X-Rivo-Engine-Key: YOUR_ENGINE_KEY" -F "file=@C:\path\to\product.png" -F "source=manufacturer catalogue" -F "rights_status=unknown"
