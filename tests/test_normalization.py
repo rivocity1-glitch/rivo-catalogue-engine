@@ -55,3 +55,8 @@ def test_multipack_name_normalizes_to_equivalent_single_pack():
 def test_does_not_mutate_unrelated_brand_or_product_words():
     assert normalize_text("Shampoo") == "shampoo"
     assert normalize_text("Vim Dishwash") == "vim dishwash"
+
+
+def test_devanagari_pack_units_and_digits_are_normalized():
+    assert normalize_text("मीठ १ किलो") == normalize_text("मीठ १००० ग्रॅम")
+    assert normalize_text("तांदूळ १ लिटर") == normalize_text("तांदूळ १००० मिलीलीटर")
