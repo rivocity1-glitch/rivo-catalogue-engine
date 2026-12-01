@@ -6,12 +6,12 @@ Standalone Python service for RivoCity catalogue search, product normalization, 
 
 - FastAPI service and public health endpoint.
 - Product-name normalization, common Indian retail spelling variants, and canonical pack-size extraction (kg/g and litre/ml).
-- Match scoring by barcode, SKU, normalized name, aliases, fuzzy name, brand, and pack size.
+- Match scoring by barcode, normalized name, aliases, fuzzy name, brand, and pack size; SKU is supported when a source exposes it.
 - Read-only, paginated Supabase adapter for existing `universal_products` and `universal_product_aliases` tables.
 - Image upload, validation, EXIF correction, white-background square 1000x1000 WebP conversion, SHA-256 and perceptual duplicate detection.
 - Local SQLite staging queue for image candidates (temporary workflow data only).
 - Candidate review metadata and image retrieval.
-- ZIP archive inspection.
+- ZIP archive inspection and ingestion (up to 100 images per archive).\n- CSV wholesaler import parsing and bulk matching, including exact image-filename association to staged candidates.
 - API-key protection for non-health API routes.
 - GitHub Actions CI for tests and linting.
 
@@ -61,7 +61,7 @@ Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server's `.env` to ena
 | GET | `/api/v1/images/candidates` | List staged candidates |
 | GET | `/api/v1/images/candidates/{id}/file` | Retrieve staged WebP |
 | POST | `/api/v1/images/candidates/{id}/review` | Approve for controlled export or reject |
-| POST | `/api/v1/images/archives/inspect` | Inspect a ZIP for supported image files |
+| POST | `/api/v1/images/archives/inspect` | Inspect a ZIP for supported image files |\n| POST | `/api/v1/images/archives/import` | Process up to 100 images from a ZIP into staging |
 | POST | `/api/v1/images/archives/import` | Process up to 100 images from a ZIP into staging |
 | POST | `/api/v1/images/candidates/batch` | Upload up to 100 loose image files |
 | POST | `/api/v1/images/candidates/{id}/suggest-match` | Suggest master products from an image filename |
