@@ -41,7 +41,7 @@ def normalize_product_name(value: str | None) -> NormalizedProductName:
     pack_unit = None
     source = (value or "").casefold().replace(",", "")
     match = re.search(
-        r"(\d+(?:\.\d+)?)\s*(kilograms?|kgs?|kilo|grams?|gms?|gm|ml|millilit(?:re|er)s?|lit(?:re|er)s?|ltr|l|pcs?|pieces?|packs?)",
+        r"(\d+(?:\.\d+)?)\s*(kilograms?|kgs?|kilo|grams?|gms?|gm|g|ml|millilit(?:re|er)s?|lit(?:re|er)s?|ltr|l|pcs?|pieces?|packs?)",
         source,
     )
     if match:
