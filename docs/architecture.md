@@ -44,4 +44,7 @@ The engine reads these fields only. It does not write catalogue rows or assume u
 ## API consumers
 
 Remote app servers call the engine with `X-Rivo-Engine-Key`. Do not embed this key in a public mobile app or browser bundle. Mobile/browser clients should call a trusted backend that then calls this service.
-\n## Master image confidentiality\n\nProduct search and match responses intentionally return product identity and confidence only, not the master image URL. Vendor-facing matching must not reveal shared master-image storage paths. Customer-facing image delivery should be implemented through a separately authorized signed-URL or image proxy path after Storage policies are confirmed.\n
+
+## Master image confidentiality
+
+Product search and match responses intentionally return product identity and confidence only, not the master image URL. Vendor-facing matching must not reveal shared master-image storage paths. Customer-facing image delivery should be implemented through a separately authorized signed-URL or image proxy path after Storage policies are confirmed.
