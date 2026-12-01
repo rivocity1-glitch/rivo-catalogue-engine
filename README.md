@@ -47,7 +47,7 @@ To run tests and lint locally:
 
 Sample synthetic wholesaler file: [examples/wholesaler_demo.csv](examples/wholesaler_demo.csv).
 
-Application integration contract: [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md).
+Application integration contract: [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md).\n\nSupabase access and RLS review: [docs/SUPABASE_SECURITY_REVIEW.md](docs/SUPABASE_SECURITY_REVIEW.md).
 
 Standalone Admin review console: http://127.0.0.1:8000/admin.
 
