@@ -87,4 +87,4 @@ def normalize_product_name(value: str | None) -> NormalizedProductName:
 
 
 def normalize_barcode(value: str | None) -> str:
-    return re.sub(r"\D", "", value or "")
+    return re.sub(r"\D", "", (value or "").translate(DEVANAGARI_DIGITS))
