@@ -1,0 +1,15 @@
+services:
+  rivo-catalogue-engine:
+    build: .
+    container_name: rivo-catalogue-engine
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      APP_HOST: 0.0.0.0
+      APP_PORT: 8000
+      LOCAL_DATA_DIR: /app/data/runtime
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data/runtime:/app/data/runtime
