@@ -9,8 +9,16 @@ def test_exact_barcode_has_highest_confidence():
     assert matches[0]["match_type"] == "barcode"
 
 
-def test_alias_match_is_detected():
-    products = [{"id": "p1", "name": "Tata Salt 1 kg"}]
+def test_alias_match_is_detected_without_exposing_image_url():
+    products = [{"id": "p1", "name": "Tata Salt 1 kg", "image_url": "https://private.example/image.webp"}]
     matches = rank_matches({"name": "salt tata 1kg"}, products, {"p1": ["salt tata 1kg"]})
     assert matches
     assert matches[0]["product_id"] == "p1"
+    assert "image_url" not in matches[0]
+
+
+def test_pack_size_mismatch_reduces_match_score():
+    products = [{"id": "p1", "name": "Tata Salt 1 kg"}]
+    matches = rank_matches({"name": "Tata Salt 500 g"}, products)
+    assert matches
+    assert matches[0]["confidence"] < 90
