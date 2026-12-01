@@ -1,4 +1,4 @@
-from app.services.matching import rank_matches
+from app.services.matching import match_decision, rank_matches
 
 
 def test_exact_barcode_has_highest_confidence():
@@ -22,3 +22,11 @@ def test_pack_size_mismatch_reduces_match_score():
     matches = rank_matches({"name": "Tata Salt 500 g"}, products)
     assert matches
     assert matches[0]["confidence"] < 90
+
+
+def test_fuzzy_high_score_still_requires_review():
+    assert match_decision([{"confidence": 99, "match_type": "fuzzy"}]) == "admin_review"
+
+
+def test_exact_alias_can_be_auto_link_candidate():
+    assert match_decision([{"confidence": 100, "match_type": "alias"}]) == "auto_link_candidate"
