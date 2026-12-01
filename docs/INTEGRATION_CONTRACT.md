@@ -49,7 +49,7 @@ Use the Admin key for:
 
 An image can be approved for controlled export only when its master product exists, the image file exists, the source is recorded, a permitted rights status is selected, and a rights evidence note is supplied.
 
-Current review approval changes the local candidate queue only. It does not yet upload to Supabase Storage or insert into universal_product_images.
+Candidate approval first records verified usage rights and the selected master product in the local queue. The Rivo Admin Catalogue Management page then uploads the approved WebP to the existing `product-images` Storage bucket, inserts or updates `universal_product_images`, and updates the master product's primary image fields. It finally calls the review endpoint with `action=mark_published` so the queue records the completed publication.
 
 ## Data ownership
 
