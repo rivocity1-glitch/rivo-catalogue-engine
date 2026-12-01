@@ -86,7 +86,7 @@ The existing smart-import pipeline references:
 - `universal_product_aliases(universal_product_id,alias)`
 - `universal_product_images(universal_product_id,image_url,is_primary,created_at)`
 
-The adapter reads the first two tables only. Before adding writes, verify actual live definitions, constraints, RLS policies, Storage bucket and access policies. Frontend code is not proof of live database permissions.
+Search and matching read the first two tables; diagnostics also probes the image table. Before adding writes, verify actual live definitions, constraints, RLS policies, Storage bucket and access policies. Frontend code is not proof of live database permissions.
 
 ## Roadmap
 
