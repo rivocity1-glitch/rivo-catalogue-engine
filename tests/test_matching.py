@@ -30,3 +30,11 @@ def test_fuzzy_high_score_still_requires_review():
 
 def test_exact_alias_can_be_auto_link_candidate():
     assert match_decision([{"confidence": 100, "match_type": "alias"}]) == "auto_link_candidate"
+
+
+def test_brand_mismatch_prevents_automatic_link():
+    products = [{"id": "p1", "name": "Salt 1 kg", "brand": "Tata"}]
+    matches = rank_matches({"name": "Salt 1 kg", "brand": "Aashirvaad"}, products)
+    assert matches
+    assert matches[0]["match_type"] == "fuzzy"
+    assert match_decision(matches) == "admin_review"
