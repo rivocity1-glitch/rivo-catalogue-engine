@@ -20,3 +20,9 @@ def test_equivalent_mass_units_are_canonicalized():
 
 def test_common_name_variants_are_normalized():
     assert normalize_text("Aashirvaad Atta") == normalize_text("Ashirvad Atta")
+
+
+def test_long_form_pack_units_normalize_to_abbreviations():
+    assert normalize_text("Rice 1 kilogram") == normalize_text("Rice 1kg")
+    assert normalize_text("Sugar 500 grams") == normalize_text("Sugar 500g")
+    assert normalize_text("Water 1 litre") == normalize_text("Water 1l")
