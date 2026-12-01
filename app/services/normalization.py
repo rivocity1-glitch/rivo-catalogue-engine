@@ -10,7 +10,22 @@ UNIT_ALIASES = {
     "millilitres": "ml", "milliliters": "ml", "millilitre": "ml", "milliliter": "ml",
     "pieces": "pcs", "piece": "pcs", "pc": "pcs", "packs": "pack",
 }
-UNIT_TO_BASE = {"kg": ("g", 1000), "g": ("g", 1), "l": ("ml", 1000), "ml": ("ml", 1), "pcs": ("pcs", 1), "pack": ("pack", 1)}
+LOCAL_UNIT_ALIASES = {
+    "किलोग्राम": "kg", "किलोग्रॅम": "kg", "किलो": "kg",
+    "ग्राम": "g", "ग्रॅम": "g",
+    "मिलीलीटर": "ml", "मिलिलीटर": "ml",
+    "लीटर": "l", "लिटर": "l",
+    "पीस": "pcs", "नग": "pcs",
+}
+UNIT_TO_BASE = {
+    "kg": ("g", 1000),
+    "g": ("g", 1),
+    "l": ("ml", 1000),
+    "ml": ("ml", 1),
+    "pcs": ("pcs", 1),
+    "pack": ("pack", 1),
+}
+DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
 
 @dataclass(frozen=True)
@@ -25,18 +40,30 @@ class NormalizedProductName:
 def normalize_text(value: str | None) -> str:
     if not value:
         return ""
-    value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
-    value = value.casefold().replace("&", " and ")
+    value = unicodedata.normalize("NFKC", value).casefold().translate(DEVANAGARI_DIGITS)
+    value = value.replace("&", " and ")
+
+    for local_unit, english_unit in sorted(LOCAL_UNIT_ALIASES.items(), key=lambda item: len(item[0]), reverse=True):
+        value = re.sub(rf"(\d+(?:\.\d+)?)\s*{re.escape(local_unit)}\b", rf"\1{english_unit}", value)
+
     value = re.sub(r"(\d+(?:\.\d+)?)\s*(kilograms?|kgs?|kilo)\b", r"\1kg", value)
     value = re.sub(r"(\d+(?:\.\d+)?)\s*(grams?|gms?|gm)\b", r"\1g", value)
     value = re.sub(r"(\d+(?:\.\d+)?)\s*(millilit(?:re|er)s?)\b", r"\1ml", value)
     value = re.sub(r"(\d+(?:\.\d+)?)\s*(lit(?:re|er)s?|ltr)\b", r"\1l", value)
     value = re.sub(r"(\d+(?:\.\d+)?)\s*(pieces?|pcs?)\b", r"\1pcs", value)
+
     value = re.sub(r"(\d+(?:\.\d+)?)\s*kg\b", lambda m: f"{float(m.group(1)) * 1000:g}g", value)
     value = re.sub(r"(\d+(?:\.\d+)?)\s*l\b", lambda m: f"{float(m.group(1)) * 1000:g}ml", value)
     value = re.sub(r"(\d+(?:\.\d+)?)\s*(g|ml|pcs|pack)\b", r"\1\2", value)
-    value = re.sub(r"[^a-z0-9.]+", " ", value)
-    tokens = [UNIT_ALIASES.get(token, token) for token in value.split()]
+
+    cleaned = []
+    for character in value:
+        category = unicodedata.category(character)
+        if character.isalnum() or character.isspace() or category.startswith("M") or character == ".":
+            cleaned.append(character)
+        else:
+            cleaned.append(" ")
+    tokens = [UNIT_ALIASES.get(token, token) for token in "".join(cleaned).split()]
     joined = " ".join(tokens).replace("aa", "a").replace("sh", "s").replace("v", "w")
     return re.sub(r"\s+", " ", joined).strip()
 
@@ -46,14 +73,10 @@ def normalize_product_name(value: str | None) -> NormalizedProductName:
     tokens = tuple(normalized.split())
     pack_value = None
     pack_unit = None
-    source = (value or "").casefold().replace(",", "")
-    match = re.search(
-        r"(\d+(?:\.\d+)?)\s*(kilograms?|kgs?|kilo|grams?|gms?|gm|g|ml|millilit(?:re|er)s?|lit(?:re|er)s?|ltr|l|pcs?|pieces?|packs?)",
-        source,
-    )
+    match = re.search(r"(\d+(?:\.\d+)?)\s*(g|ml|pcs?|pack)\b", normalized)
     if match:
         raw_value = float(match.group(1))
-        raw_unit = UNIT_ALIASES.get(match.group(2), match.group(2))
+        raw_unit = match.group(2)
         base = UNIT_TO_BASE.get(raw_unit)
         if base:
             pack_unit, multiplier = base
