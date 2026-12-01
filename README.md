@@ -49,7 +49,7 @@ API docs: http://127.0.0.1:8000/docs
 
 ## Configuration
 
-Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server's `.env` to enable live catalogue search. Set `IMAGE_SOURCE_ALLOWED_HOSTS` to a comma-separated allowlist of exact HTTPS image-host names before using URL collection. Never place the service-role key in a mobile app or browser bundle. Set `RIVO_ENGINE_API_KEY` for remote access; production refuses to start without it. Remote app servers send it as `X-Rivo-Engine-Key`.
+Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server's `.env` to enable live catalogue search. Set `IMAGE_SOURCE_ALLOWED_HOSTS` to a comma-separated allowlist of exact HTTPS image-host names before using URL collection. Never place the service-role key in a mobile app or browser bundle. Use separate server-side keys: `RIVO_ENGINE_ADMIN_KEY` for image ingestion/review and diagnostics, `RIVO_ENGINE_VENDOR_KEY` for wholesaler CSV matching, and `RIVO_ENGINE_CUSTOMER_KEY` for customer-facing search. `RIVO_ENGINE_API_KEY` is a shared compatibility fallback; avoid it when role separation is required. Production requires an Admin key or the shared fallback. Remote trusted backends send the selected key as `X-Rivo-Engine-Key`; never embed keys in browser bundles or mobile apps.
 
 ## API
 
