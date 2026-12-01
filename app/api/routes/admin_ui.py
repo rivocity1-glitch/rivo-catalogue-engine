@@ -36,7 +36,7 @@ button:disabled{opacity:.5;cursor:not-allowed}.muted{color:var(--muted)}.status{
 <section class="toolbar">
 <input id="apiKey" type="password" autocomplete="off" placeholder="Admin API key" aria-label="Admin API key">
 <button id="saveKey" class="primary">Connect</button>
-<select id="statusFilter" aria-label="Candidate status"><option value="pending">Pending</option><option value="approved_for_export">Approved for export</option><option value="rejected">Rejected</option><option value="">All candidates</option></select>
+<select id="statusFilter" aria-label="Candidate status"><option value="pending">Pending</option><option value="approved_for_export">Approved for export</option><option value="rejected">Rejected</option><option value="published">Published</option><option value="">All candidates</option></select>
 <button id="refresh">Refresh queue</button>
 <button id="exportBundle" class="primary">Download approved bundle</button>
 <span class="muted" id="count"></span>
