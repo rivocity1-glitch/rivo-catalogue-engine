@@ -1,3 +1,5 @@
+import time
+
 import httpx
 
 from app.core.config import get_settings
@@ -8,16 +10,14 @@ class CatalogueNotConfigured(RuntimeError):
 
 
 class SupabaseCatalogue:
-    """Read-only adapter over the existing Rivo master-catalogue tables.
-
-    The selected columns are referenced by the Vendor Portal smart-import flow.
-    No database writes or schema changes are performed here.
-    """
+    """Read-only adapter over the existing Rivo master-catalogue tables."""
 
     PRODUCT_COLUMNS = "id,name,brand,category_id,barcode,manufacturer,weight,source_catalogue_id,image_url"
     ALIAS_COLUMNS = "universal_product_id,alias"
     PAGE_SIZE = 1000
     MAX_ROWS = 10000
+    CACHE_TTL_SECONDS = 60
+    _cache: dict[str, tuple[float, object]] = {}
 
     def __init__(self) -> None:
         settings = get_settings()
@@ -32,8 +32,23 @@ class SupabaseCatalogue:
             "Accept": "application/json",
         }
 
+    @classmethod
+    def _cached(cls, key: str):
+        entry = cls._cache.get(key)
+        if entry and time.monotonic() - entry[0] < cls.CACHE_TTL_SECONDS:
+            return entry[1]
+        return None
+
+    @classmethod
+    def _set_cache(cls, key: str, value: object) -> None:
+        cls._cache[key] = (time.monotonic(), value)
+
     async def _get_page(self, table: str, params: dict[str, str], offset: int) -> list[dict]:
-        headers = {**self.headers, "Range-Unit": "items", "Range": f"{offset}-{offset + self.PAGE_SIZE - 1}"}
+        headers = {
+            **self.headers,
+            "Range-Unit": "items",
+            "Range": f"{offset}-{offset + self.PAGE_SIZE - 1}",
+        }
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.get(
                 f"{self.base_url}/rest/v1/{table}",
@@ -48,7 +63,8 @@ class SupabaseCatalogue:
         return payload if isinstance(payload, list) else []
 
     async def _get_all(self, table: str, columns: str, max_rows: int | None = None) -> list[dict]:
-        params = {"select": columns, "order": "name.asc" if table == "universal_products" else "universal_product_id.asc"}
+        order = "name.asc" if table == "universal_products" else "universal_product_id.asc"
+        params = {"select": columns, "order": order}
         rows: list[dict] = []
         cap = max_rows or self.MAX_ROWS
         for offset in range(0, cap, self.PAGE_SIZE):
@@ -59,11 +75,21 @@ class SupabaseCatalogue:
         return rows[:cap]
 
     async def fetch_products(self, query: str | None = None, limit: int = 10000) -> list[dict]:
-        # V1 deliberately ranks locally over the bounded master catalogue. This supports
-        # reversed word order and aliases that a simple SQL ilike query would miss.
-        return await self._get_all("universal_products", self.PRODUCT_COLUMNS, max_rows=min(limit, self.MAX_ROWS))
+        cached = self._cached("products")
+        if cached is not None:
+            return cached  # type: ignore[return-value]
+        rows = await self._get_all(
+            "universal_products",
+            self.PRODUCT_COLUMNS,
+            max_rows=min(limit, self.MAX_ROWS),
+        )
+        self._set_cache("products", rows)
+        return rows
 
     async def fetch_aliases(self) -> dict[str, list[str]]:
+        cached = self._cached("aliases")
+        if cached is not None:
+            return cached  # type: ignore[return-value]
         rows = await self._get_all("universal_product_aliases", self.ALIAS_COLUMNS)
         grouped: dict[str, list[str]] = {}
         for row in rows:
@@ -71,6 +97,7 @@ class SupabaseCatalogue:
             alias = row.get("alias")
             if product_id and alias:
                 grouped.setdefault(product_id, []).append(str(alias))
+        self._set_cache("aliases", grouped)
         return grouped
 
     async def fetch_product_by_id(self, product_id: str) -> dict | None:
