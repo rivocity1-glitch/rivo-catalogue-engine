@@ -77,4 +77,4 @@ A candidate can be approved for controlled export only when:
 - Its master product ID exists in Supabase.
 - Usage rights are marked as licensed, permission granted, public domain, or an internal asset.
 
-This approval currently updates only the local staging queue. It does not publish to Supabase.
+Approval requires a real master product ID, an existing candidate file, a recorded source, an allowed rights status, and a rights evidence note. This approval currently updates only the local staging queue. It does not publish to Supabase.
