@@ -26,7 +26,7 @@ The Vendor Portal currently retains its existing database resolver as a temporar
 
 The Engine does not create vendor inventory, change stock, set vendor prices, or write product rows. Matching responses intentionally omit master image URLs and storage paths. Vendor listings retain their own uploaded image behavior and link to the master product by ID only.
 
-The manual Add/Edit Product flow continues to call the existing master-linking RPC, but it no longer copies a shared master image URL into `products.image_url`. Smart Import no longer runs a post-import step that copies shared master image URLs into vendor listings.
+The manual Add/Edit Product flow continues to call the existing master-linking RPC, but it no longer copies a shared master image URL into `products.image_url` or reads master image URLs into the vendor form. Smart Import no longer runs a post-import step that copies shared master image URLs into vendor listings. The Admin Image Acquisition Queue includes a preview-first cleanup action that removes exact master-image URL copies from legacy vendor product rows while preserving other vendor-owned image URLs.
 
 ## Customer App
 
