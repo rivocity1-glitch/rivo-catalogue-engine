@@ -37,7 +37,7 @@ Requires Python 3.11+. From the repository root, run:
 
 To package an extracted image folder into ZIP batches of 100:
 
-    .\scripts\package_images.ps1 -SourceFolder "D:\\Everest\\Extracted" -OutputFolder ".\\data\\import\\image-batches"
+    .\scripts\package_images.ps1 -SourceFolder "D:\Everest\Extracted" -OutputFolder ".\data\import\image-batches"
 
 To run tests and lint locally:
 
