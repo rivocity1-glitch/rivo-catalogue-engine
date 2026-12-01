@@ -408,15 +408,35 @@ async def review_image_candidate(
     rights_note: str | None = Form(default=None),
     product_id: str | None = Form(default=None),
 ) -> dict:
-    if action not in {"approve_for_export", "reject"}:
-        raise HTTPException(status_code=422, detail="action must be approve_for_export or reject.")
-    if action == "approve_for_export":
-        if rights_status not in {"licensed", "permission_granted", "public_domain", "internal_asset"}:
-            raise HTTPException(status_code=422, detail="Verified usage rights are required.")
-        if not rights_note or not rights_note.strip():
-            raise HTTPException(status_code=422, detail="Add a note or evidence reference for the usage rights.")
-        if not product_id:
-            raise HTTPException(status_code=422, detail="product_id is required before approval.")
+    if action not in {"approve_for_export", "reject", "mark_published"}:
+        raise HTTPException(
+            status_code=422,
+            detail="action must be approve_for_export, reject, or mark_published.",
+        )
+
+    store = CandidateStore()
+    candidate = store.get(candidate_id)
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found.")
+
+    if action == "reject":
+        updated = store.update_status(candidate_id, "rejected")
+        return {"candidate": updated, "message": "Candidate rejected."}
+
+    if action == "mark_published":
+        if candidate.get("status") != "approved_for_export":
+            raise HTTPException(status_code=409, detail="Candidate must be approved before it can be marked published.")
+        if not product_id or product_id != candidate.get("suggested_product_id"):
+            raise HTTPException(status_code=422, detail="The published master product must match the approved product.")
+        if candidate.get("rights_status") not in {"licensed", "permission_granted", "public_domain", "internal_asset"}:
+            raise HTTPException(status_code=422, detail="Candidate does not have verified usage rights.")
+        if not (candidate.get("rights_note") or "").strip():
+            raise HTTPException(status_code=422, detail="Candidate is missing its usage-rights evidence note.")
+        if not (candidate.get("source") or candidate.get("source_url")):
+            raise HTTPException(status_code=422, detail="Candidate is missing its source record.")
+        candidate_file = store.images / candidate["stored_filename"]
+        if not candidate_file.is_file():
+            raise HTTPException(status_code=404, detail="Candidate image file is missing.")
         try:
             product = await SupabaseCatalogue().fetch_product_by_id(product_id)
         except CatalogueNotConfigured as exc:
@@ -424,28 +444,42 @@ async def review_image_candidate(
         except Exception as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         if not product:
-            raise HTTPException(status_code=404, detail="The selected master product does not exist.")
-    store = CandidateStore()
-    candidate = store.get(candidate_id)
-    if not candidate:
-        raise HTTPException(status_code=404, detail="Candidate not found.")
-    if action == "approve_for_export":
-        candidate_file = store.images / candidate["stored_filename"]
-        if not candidate_file.is_file():
-            raise HTTPException(status_code=404, detail="Candidate image file is missing.")
-        if not candidate.get("source") and not candidate.get("source_url"):
-            raise HTTPException(status_code=422, detail="Record the image source before approval.")
+            raise HTTPException(status_code=404, detail="The selected master product no longer exists.")
+        updated = store.update_status(candidate_id, "published")
+        return {
+            "candidate": updated,
+            "message": "Candidate marked published after the Admin application confirmed the Supabase write.",
+        }
+
+    if rights_status not in {"licensed", "permission_granted", "public_domain", "internal_asset"}:
+        raise HTTPException(status_code=422, detail="Verified usage rights are required.")
+    if not rights_note or not rights_note.strip():
+        raise HTTPException(status_code=422, detail="Add a note or evidence reference for the usage rights.")
+    if not product_id:
+        raise HTTPException(status_code=422, detail="product_id is required before approval.")
+    try:
+        product = await SupabaseCatalogue().fetch_product_by_id(product_id)
+    except CatalogueNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    if not product:
+        raise HTTPException(status_code=404, detail="The selected master product does not exist.")
+
+    candidate_file = store.images / candidate["stored_filename"]
+    if not candidate_file.is_file():
+        raise HTTPException(status_code=404, detail="Candidate image file is missing.")
+    if not candidate.get("source") and not candidate.get("source_url"):
+        raise HTTPException(status_code=422, detail="Record the image source before approval.")
+
     updated = store.update_status(
         candidate_id,
-        "approved_for_export" if action == "approve_for_export" else "rejected",
+        "approved_for_export",
         rights_status=rights_status,
         rights_note=rights_note,
         suggested_product_id=product_id,
     )
     return {
         "candidate": updated,
-        "message": (
-            "Approved for controlled export; not yet written to Supabase."
-            if action == "approve_for_export" else "Candidate rejected."
-        ),
+        "message": "Candidate approved for controlled publication; it has not yet been written to Supabase.",
     }
