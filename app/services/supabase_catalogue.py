@@ -104,3 +104,19 @@ class SupabaseCatalogue:
         params = {"select": self.PRODUCT_COLUMNS, "id": f"eq.{product_id}", "limit": "1"}
         rows = await self._get_page("universal_products", params, 0)
         return rows[0] if rows else None
+
+
+    async def diagnose_schema(self) -> dict[str, dict]:
+        checks = {
+            "universal_products": self.PRODUCT_COLUMNS,
+            "universal_product_aliases": self.ALIAS_COLUMNS,
+            "universal_product_images": "universal_product_id,image_url,is_primary,created_at",
+        }
+        results: dict[str, dict] = {}
+        for table, columns in checks.items():
+            try:
+                await self._get_page(table, {"select": columns, "limit": "1"}, 0)
+                results[table] = {"ok": True}
+            except Exception as exc:
+                results[table] = {"ok": False, "error": str(exc)[:400]}
+        return results
