@@ -88,7 +88,7 @@ async function renderCandidate(item){
  const actionRow=node("div","row");const suggest=node("button","","Suggest product matches");suggest.addEventListener("click",async()=>{suggest.disabled=true;try{const data=await api("/api/v1/images/candidates/"+encodeURIComponent(item.id)+"/suggest-match",{method:"POST"});showMatches(card,item,data.matches||[])}catch(e){setStatus(e.message)}finally{suggest.disabled=false}});actionRow.append(suggest);card.append(actionRow);
  const matches=node("div","matches");matches.dataset.matches="";card.append(matches);
  const fields=node("div","row");const productId=node("input");productId.placeholder="Master product ID";productId.setAttribute("aria-label","Master product ID");productId.value=item.suggested_product_id||"";
- const rights=node("select");rights.setAttribute("aria-label","Usage rights");for(const [value,label] of [["licensed","Licensed"],["permission_granted","Permission granted"],["public_domain","Public domain"],["internal_asset","Internal asset"]]){const opt=node("option","",label);opt.value=value;rights.append(opt)}rights.value=["licensed","permission_granted","public_domain","internal_asset"].includes(item.rights_status)?item.rights_status:"licensed";
+ const rights=node("select");rights.setAttribute("aria-label","Usage rights");const rightsPlaceholder=node("option","","Select usage rights");rightsPlaceholder.value="";rights.append(rightsPlaceholder);for(const [value,label] of [["licensed","Licensed"],["permission_granted","Permission granted"],["public_domain","Public domain"],["internal_asset","Internal asset"]]){const opt=node("option","",label);opt.value=value;rights.append(opt)}rights.value=["licensed","permission_granted","public_domain","internal_asset"].includes(item.rights_status)?item.rights_status:"";
  const note=node("input");note.placeholder="Rights evidence / source reference";note.setAttribute("aria-label","Rights evidence");note.value=item.rights_note||"";
  fields.append(productId,rights,note);card.append(fields);
  const buttons=node("div","row");const approve=node("button","primary","Approve for export");approve.disabled=item.status==="approved_for_export";approve.addEventListener("click",()=>review(item.id,"approve_for_export",{product_id:productId.value,rights_status:rights.value,rights_note:note.value}));const reject=node("button","danger","Reject");reject.addEventListener("click",()=>review(item.id,"reject",{}));buttons.append(approve,reject);card.append(buttons);
@@ -101,7 +101,7 @@ function showMatches(card,item,matches){
  }
 }
 async function review(id,action,values){
- if(action==="approve_for_export"&&(!values.product_id||!values.rights_note.trim())){setStatus("Select a master product and enter rights evidence first.");return}
+ if(action==="approve_for_export"&&(!values.product_id||!values.rights_status||!values.rights_note.trim())){setStatus("Select a master product, an actual usage-rights status, and rights evidence first.");return}
  const form=new FormData();form.append("action",action);for(const [k,v] of Object.entries(values))form.append(k,v);
  try{await api("/api/v1/images/candidates/"+encodeURIComponent(id)+"/review",{method:"POST",body:form});setStatus(action==="reject"?"Candidate rejected.":"Candidate approved for controlled export.");await load()}catch(e){setStatus(e.message)}
 }
