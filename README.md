@@ -38,7 +38,9 @@ To run tests and lint locally:
 
     .\scripts\check.ps1
 
-Sample synthetic wholesaler file: [examples/wholesaler_demo.csv](examples/wholesaler_demo.csv).\n\nAPI docs: http://127.0.0.1:8000/docs
+Sample synthetic wholesaler file: [examples/wholesaler_demo.csv](examples/wholesaler_demo.csv).
+
+API docs: http://127.0.0.1:8000/docs
 
 ## Configuration
 
