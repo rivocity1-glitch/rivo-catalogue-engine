@@ -32,6 +32,9 @@ def normalize_text(value: str | None) -> str:
     value = re.sub(r"(\d+(?:\.\d+)?)\s*(millilit(?:re|er)s?)\b", r"\1ml", value)
     value = re.sub(r"(\d+(?:\.\d+)?)\s*(lit(?:re|er)s?|ltr)\b", r"\1l", value)
     value = re.sub(r"(\d+(?:\.\d+)?)\s*(pieces?|pcs?)\b", r"\1pcs", value)
+    value = re.sub(r"(\d+(?:\.\d+)?)\s*kg\b", lambda m: f"{float(m.group(1)) * 1000:g}g", value)
+    value = re.sub(r"(\d+(?:\.\d+)?)\s*l\b", lambda m: f"{float(m.group(1)) * 1000:g}ml", value)
+    value = re.sub(r"(\d+(?:\.\d+)?)\s*(g|ml|pcs|pack)\b", r"\1\2", value)
     value = re.sub(r"[^a-z0-9.]+", " ", value)
     tokens = [UNIT_ALIASES.get(token, token) for token in value.split()]
     joined = " ".join(tokens).replace("aa", "a").replace("sh", "s").replace("v", "w")
