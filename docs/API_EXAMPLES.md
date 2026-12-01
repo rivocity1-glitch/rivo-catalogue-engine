@@ -30,7 +30,7 @@ The diagnostics endpoint performs read-only checks against the three catalogue t
 
 ## Match a wholesaler CSV
 
-    curl.exe -X POST "http://127.0.0.1:8000/api/v1/imports/csv" -H "X-Rivo-Engine-Key: YOUR_ADMIN_KEY" -F "file=@C:\path\to\wholesaler.csv"
+    curl.exe -X POST "http://127.0.0.1:8000/api/v1/imports/csv" -H "X-Rivo-Engine-Key: YOUR_VENDOR_KEY" -F "file=@C:\path\to\wholesaler.csv"
 
 The endpoint parses up to 1,000 rows and suggests master-product matches. It does not create products or vendor inventory.
 
