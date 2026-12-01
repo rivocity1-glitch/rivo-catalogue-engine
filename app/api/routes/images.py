@@ -206,6 +206,9 @@ async def import_zip_archive(
             results.append({"filename": entry["filename"], **result})
         except HTTPException as exc:
             results.append({"filename": entry["filename"], "error": exc.detail, "status_code": exc.status_code})
+        except Exception as exc:
+            results.append({"filename": entry["filename"], "error": str(exc), "status_code": 422})
+    archive.close()
     return {
         "archive": Path(file.filename or "upload.zip").name,
         "processed": len(results),
