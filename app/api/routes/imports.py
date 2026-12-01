@@ -2,14 +2,14 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
-from app.core.security import require_api_key
+from app.core.security import require_vendor_api_key
 from app.services.candidate_store import CandidateStore
 from app.services.csv_import import parse_product_csv
 from app.services.matching import match_decision, rank_matches
 from app.services.normalization import normalize_text
 from app.services.supabase_catalogue import CatalogueNotConfigured, SupabaseCatalogue
 
-router = APIRouter(prefix="/api/v1/imports", tags=["imports"], dependencies=[Depends(require_api_key)])
+router = APIRouter(prefix="/api/v1/imports", tags=["imports"], dependencies=[Depends(require_vendor_api_key)])
 
 
 @router.post("/csv")
