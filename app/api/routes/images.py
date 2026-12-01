@@ -1,13 +1,16 @@
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 
 from app.core.config import get_settings
+from app.core.security import require_api_key
+from app.services.archive_import import list_archive_images
 from app.services.candidate_store import CandidateStore
-from app.services.image_processing import process_image, perceptually_similar
+from app.services.image_processing import perceptually_similar, process_image
 
-router = APIRouter(prefix="/api/v1/images", tags=["image candidates"])
+router = APIRouter(prefix="/api/v1/images", tags=["image candidates"], dependencies=[Depends(require_api_key)])
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ALLOWED_RIGHTS = {"unknown", "licensed", "permission_granted", "public_domain", "internal_asset"}
 
@@ -39,8 +42,8 @@ async def create_image_candidate(
     exact_duplicate = next((item for item in existing if item["sha256"] == processed.sha256), None)
     if exact_duplicate:
         return {"duplicate": True, "duplicate_type": "exact", "existing_candidate": exact_duplicate}
-
     near_duplicate = next((item for item in existing if perceptually_similar(item["perceptual_hash"], processed.perceptual_hash)), None)
+
     candidate_id = str(uuid.uuid4())
     stored_filename = f"{candidate_id}.webp"
     (store.images / stored_filename).write_bytes(processed.content)
@@ -57,7 +60,10 @@ async def create_image_candidate(
         "rights_status": rights_status,
         "rights_note": rights_note,
         "suggested_product_id": suggested_product_id,
-        "metadata": {"original_content_type": file.content_type, "near_duplicate_id": near_duplicate["id"] if near_duplicate else None},
+        "metadata": {
+            "original_content_type": file.content_type,
+            "near_duplicate_id": near_duplicate["id"] if near_duplicate else None,
+        },
     })
     return {
         "candidate": candidate,
@@ -73,6 +79,32 @@ def list_image_candidates(status: str | None = None, limit: int = 100) -> dict:
     return {"results": CandidateStore().list(status=status, limit=limit)}
 
 
+@router.get("/candidates/{candidate_id}/file")
+def get_candidate_file(candidate_id: str):
+    store = CandidateStore()
+    candidate = store.get(candidate_id)
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found.")
+    path = store.images / candidate["stored_filename"]
+    if not path.is_file() or path.parent.resolve() != store.images.resolve():
+        raise HTTPException(status_code=404, detail="Candidate image file not found.")
+    return FileResponse(path, media_type="image/webp", filename=f"{candidate_id}.webp")
+
+
+@router.post("/archives/inspect")
+async def inspect_zip_archive(file: UploadFile = File(...)) -> dict:
+    if not (file.filename or "").lower().endswith(".zip"):
+        raise HTTPException(status_code=415, detail="Upload ZIP. Extract 7z archives locally with 7-Zip first.")
+    raw = await file.read(100 * 1024 * 1024 + 1)
+    if len(raw) > 100 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="ZIP archive exceeds the 100 MB upload limit.")
+    try:
+        entries = list_archive_images(raw)
+    except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"image_count": len(entries), "images": entries}
+
+
 @router.post("/candidates/{candidate_id}/review")
 def review_image_candidate(
     candidate_id: str,
@@ -85,13 +117,12 @@ def review_image_candidate(
         raise HTTPException(status_code=422, detail="action must be approve_for_export or reject.")
     if action == "approve_for_export":
         if rights_status not in {"licensed", "permission_granted", "public_domain", "internal_asset"}:
-            raise HTTPException(status_code=422, detail="A verified usage-rights status is required before approval.")
+            raise HTTPException(status_code=422, detail="Verified usage rights are required.")
         if not product_id:
             raise HTTPException(status_code=422, detail="product_id is required before approval.")
     store = CandidateStore()
-    candidate = store.get(candidate_id)
-    if not candidate:
-        raise HTTPException(status_code=404, detail="Image candidate not found.")
+    if not store.get(candidate_id):
+        raise HTTPException(status_code=404, detail="Candidate not found.")
     updated = store.update_status(
         candidate_id,
         "approved_for_export" if action == "approve_for_export" else "rejected",
@@ -101,5 +132,8 @@ def review_image_candidate(
     )
     return {
         "candidate": updated,
-        "message": "Candidate approved for controlled export. This does not yet write to Supabase." if action == "approve_for_export" else "Candidate rejected.",
+        "message": (
+            "Approved for controlled export; not yet written to Supabase."
+            if action == "approve_for_export" else "Candidate rejected."
+        ),
     }
