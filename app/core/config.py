@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     local_data_dir: str = "./data/runtime"
     max_image_upload_bytes: int = 12 * 1024 * 1024
     image_size: int = 1000
+    image_source_allowed_hosts: str = ""
+    image_source_timeout_seconds: float = 15.0
 
     model_config = SettingsConfigDict(
         env_file=".env",
