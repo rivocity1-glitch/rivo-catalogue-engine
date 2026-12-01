@@ -8,8 +8,8 @@ from app.api.routes.normalization import router as normalization_router
 from app.core.config import get_settings
 
 settings = get_settings()
-if settings.app_env.lower() == "production" and not settings.api_key:
-    raise RuntimeError("RIVO_ENGINE_API_KEY must be configured in production.")
+if settings.app_env.lower() == "production" and not (settings.admin_api_key or settings.api_key):
+    raise RuntimeError("RIVO_ENGINE_ADMIN_KEY (or RIVO_ENGINE_API_KEY) must be configured in production.")
 
 app = FastAPI(
     title=settings.app_name,
