@@ -39,7 +39,7 @@ def _candidate_score(query: dict, product: dict, aliases: list[str]) -> MatchCan
             score, match_type = 96, "exact_name"
             reasons.append("Normalized product names match")
         else:
-            alias_scores = [fuzz.ratio(query_name.normalized, normalize_text(a)) for a in aliases if a]
+            alias_scores = [fuzz.ratio(query_name.normalized, normalize_text(alias)) for alias in aliases if alias]
             best_alias = max(alias_scores, default=0)
             name_score = fuzz.ratio(query_name.normalized, product_name.normalized) if query_name.normalized else 0
             token_score = fuzz.token_set_ratio(query_name.normalized, product_name.normalized) if query_name.normalized else 0
@@ -49,20 +49,26 @@ def _candidate_score(query: dict, product: dict, aliases: list[str]) -> MatchCan
                 reasons.append("Normalized alias match")
             else:
                 reasons.append("Fuzzy product-name similarity")
+
+        # Barcode and SKU are treated as strong identifiers. Name-based matches
+        # must also agree on brand and pack size before they can be auto-linked.
+        if match_type not in {"barcode", "sku"}:
             if query.get("brand") and product.get("brand"):
                 if normalize_text(query["brand"]) == normalize_text(product["brand"]):
                     score = min(100, score + 4)
                     reasons.append("Brand matches")
                 else:
-                    score = max(0, score - 12)
-                    reasons.append("Brand differs")
+                    score = max(0, score - 20)
+                    match_type = "fuzzy"
+                    reasons.append("Brand differs; manual review required")
             if query_pack.pack_value is not None and product_pack.pack_value is not None:
                 if query_pack.pack_value == product_pack.pack_value and query_pack.pack_unit == product_pack.pack_unit:
                     score = min(100, score + 5)
                     reasons.append("Pack size matches")
                 else:
-                    score = max(0, score - 18)
-                    reasons.append("Pack size differs")
+                    score = max(0, score - 25)
+                    match_type = "fuzzy"
+                    reasons.append("Pack size differs; manual review required")
 
     if not product.get("id") or score < 45:
         return None
@@ -82,7 +88,7 @@ def match_decision(matches: list[dict]) -> str:
         return "no_confident_match"
     if best["match_type"] in {"barcode", "sku", "exact_name", "alias"} and best["confidence"] >= 90:
         return "auto_link_candidate"
-    if best["confidence"] >= 75:
+    if best["confidence"] >= 65:
         return "admin_review"
     return "no_confident_match"
 
