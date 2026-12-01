@@ -1,6 +1,8 @@
 import io
 import zipfile
 
+import pytest
+
 from app.services.archive_import import list_archive_images
 
 
@@ -15,8 +17,6 @@ def test_lists_supported_archive_images():
 
 
 def test_rejects_parent_path_entries():
-    import pytest
-
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr("../outside.png", b"image")
