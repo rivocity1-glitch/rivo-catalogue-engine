@@ -33,9 +33,13 @@ async def match_csv_import(file: UploadFile = File(...)) -> dict:
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
+    def image_filename_key(value: str) -> str:
+        portable_name = value.replace("\\", "/")
+        return normalize_text(Path(portable_name).stem)
+
     staged_images = CandidateStore().list(limit=5000)
     image_by_filename = {
-        normalize_text(Path(item["original_filename"].replace("\\", "/")).name): item
+        image_filename_key(item["original_filename"]): item
         for item in staged_images
     }
 
@@ -54,7 +58,7 @@ async def match_csv_import(file: UploadFile = File(...)) -> dict:
         if decision == "no_confident_match":
             decision = "new_product_candidate"
         image_filename = row.get("image_filename") or ""
-        image_candidate = image_by_filename.get(normalize_text(Path(image_filename.replace("\\", "/")).name)) if image_filename else None
+        image_candidate = image_by_filename.get(image_filename_key(image_filename)) if image_filename else None
         results.append({
             "row_number": row["row_number"],
             "source": row,
