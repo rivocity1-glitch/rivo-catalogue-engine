@@ -76,6 +76,17 @@ def _candidate_score(query: dict, product: dict, aliases: list[str]) -> MatchCan
     )
 
 
+def match_decision(matches: list[dict]) -> str:
+    best = matches[0] if matches else None
+    if not best:
+        return "no_confident_match"
+    if best["match_type"] in {"barcode", "sku", "exact_name", "alias"} and best["confidence"] >= 90:
+        return "auto_link_candidate"
+    if best["confidence"] >= 75:
+        return "admin_review"
+    return "no_confident_match"
+
+
 def rank_matches(query: dict, products: list[dict], aliases_by_product: dict[str, list[str]] | None = None, limit: int = 10) -> list[dict]:
     aliases_by_product = aliases_by_product or {}
     candidates = []
