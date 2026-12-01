@@ -4,6 +4,13 @@ Start the service locally with the PowerShell run script. Interactive API docs a
 
 If RIVO_ENGINE_API_KEY is set in .env, send it as X-Rivo-Engine-Key. The examples use a placeholder.
 
+## Check Supabase catalogue readiness
+
+    $headers = @{ "X-Rivo-Engine-Key" = "YOUR_ENGINE_KEY" }
+    Invoke-RestMethod -Method Get -Uri "http://127.0.0.1:8000/api/v1/diagnostics" -Headers $headers
+
+The diagnostics endpoint performs read-only checks against the three catalogue tables. It does not modify data.
+
 ## Normalize a product name
 
     $headers = @{ "X-Rivo-Engine-Key" = "YOUR_ENGINE_KEY" }
