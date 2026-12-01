@@ -1,8 +1,6 @@
 from fastapi import FastAPI
 
 from app.api.routes.admin_ui import router as admin_ui_router
-from app.api.routes.admin_ui import router as admin_ui_router
-from app.api.routes.admin_ui import router as admin_ui_router
 from app.api.routes.catalogue import router as catalogue_router
 from app.api.routes.health import router as health_router
 from app.api.routes.images import router as images_router
@@ -21,8 +19,6 @@ app = FastAPI(
 )
 
 app.include_router(health_router)
-app.include_router(admin_ui_router)
-app.include_router(admin_ui_router)
 app.include_router(admin_ui_router)
 app.include_router(normalization_router)
 app.include_router(catalogue_router)
