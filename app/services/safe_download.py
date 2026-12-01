@@ -63,6 +63,15 @@ async def download_authorized_image(
             if 300 <= response.status_code < 400:
                 raise ValueError("Image source redirects are not followed. Add the final HTTPS URL to the manifest.")
             response.raise_for_status()
+            # Validate the actual connected peer as well as the preflight DNS result.
+            # This closes the DNS-rebinding gap between lookup and HTTP connection.
+            network_stream = response.extensions.get("network_stream")
+            peer = network_stream.get_extra_info("server_addr") if network_stream else None
+            if not peer:
+                raise ValueError("Could not verify the connected image-source IP address.")
+            peer_ip = ipaddress.ip_address(str(peer[0]).split("%", 1)[0])
+            if not peer_ip.is_global:
+                raise ValueError("Image source connection resolved to a non-public IP address.")
             content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
             if content_type not in ALLOWED_IMAGE_TYPES:
                 raise ValueError(f"URL did not return a supported image content type: {content_type or 'unknown'}")
