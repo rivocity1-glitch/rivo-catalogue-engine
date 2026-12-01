@@ -18,7 +18,7 @@ Engine keys and the Supabase service-role key must never be placed in a browser 
 The Smart Import flow calls the Edge Function with action `vendor_match`, which forwards to `POST /api/v1/matches`. Batch and CSV endpoints are also available through the proxy.
 
 The Engine returns a master product ID, confidence, match type, reasons, and a decision:
-- `auto_link_candidate`: exact barcode, SKU (when present in source data), normalized name, or alias match with no known brand/pack conflict.
+- `auto_link_candidate`: exact barcode, normalized name, or alias match with no known brand/pack conflict. SKU matching is available in the matcher only if the master product source later exposes a SKU field.
 - `admin_review`: a possible match requiring human confirmation.
 - `no_confident_match`: no sufficiently strong match.
 
