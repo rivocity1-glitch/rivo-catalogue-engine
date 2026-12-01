@@ -49,7 +49,7 @@ def normalize_text(value: str | None) -> str:
     value = value.replace("&", " and ").replace("×", "x")
 
     for local_unit, english_unit in sorted(LOCAL_UNIT_ALIASES.items(), key=lambda item: len(item[0]), reverse=True):
-        value = re.sub(rf"(\d+(?:\.\d+)?)\s*{re.escape(local_unit)}\b", rf"\1{english_unit}", value)
+        value = re.sub(rf"(\d+(?:\.\d+)?)\s*{re.escape(local_unit)}(?=$|[\s.,;])", rf"\1{english_unit}", value)
 
     value = re.sub(r"(\d+(?:\.\d+)?)\s*(kilograms?|kgs?|kilo)\b", r"\1kg", value)
     value = re.sub(r"(\d+(?:\.\d+)?)\s*(grams?|gms?|gm)\b", r"\1g", value)
