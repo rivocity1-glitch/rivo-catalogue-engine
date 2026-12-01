@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.core.security import require_admin_api_key, require_api_key
+from app.core.security import require_admin_api_key, require_api_key, require_customer_api_key, require_vendor_api_key
 from app.schemas.catalogue import ProductMatchBatchRequest, ProductMatchRequest, ProductSearchRequest
 from app.services.matching import match_decision, rank_matches
 from app.services.supabase_catalogue import CatalogueNotConfigured, SupabaseCatalogue
@@ -35,7 +35,7 @@ async def catalogue_diagnostics() -> dict:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-@router.post("/search")
+@router.post("/search", dependencies=[Depends(require_customer_api_key)])
 async def search_products(payload: ProductSearchRequest) -> dict:
     try:
         products, aliases = await _load_catalogue()
@@ -59,7 +59,7 @@ async def search_products(payload: ProductSearchRequest) -> dict:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-@router.post("/matches")
+@router.post("/matches", dependencies=[Depends(require_vendor_api_key)])
 async def match_product(payload: ProductMatchRequest) -> dict:
     try:
         products, aliases = await _load_catalogue()
@@ -77,7 +77,7 @@ async def match_product(payload: ProductMatchRequest) -> dict:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-@router.post("/matches/batch")
+@router.post("/matches/batch", dependencies=[Depends(require_vendor_api_key)])
 async def match_products_batch(payload: ProductMatchBatchRequest) -> dict:
     try:
         products, aliases = await _load_catalogue()
