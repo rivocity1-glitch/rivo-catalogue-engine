@@ -33,7 +33,8 @@ The engine reads these fields only. It does not write catalogue rows or assume u
 
 ## Security
 
-- Production refuses to start without an API key.
+- Production refuses to start without an Admin key or the shared compatibility key.
+- Admin credentials protect image collection, candidate review, and schema diagnostics; Vendor credentials protect CSV matching; Customer credentials can access catalogue search. Admin credentials can access all roles.
 - Health check is public and reveals only process status.
 - Supabase service-role key stays server-side.
 - Uploaded filenames are never used as storage paths.
