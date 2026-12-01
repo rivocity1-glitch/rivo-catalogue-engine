@@ -21,7 +21,7 @@ Standalone Python service for RivoCity catalogue search, product normalization, 
 
 ## Remaining integration work
 
-- Customer App master-image fallback and authorized image delivery.
+- Live customer/vendor RLS and Storage visibility verification; the Customer App fallback is implemented, but the current public-bucket delivery model is not private object access.
 - Live Supabase schema, RLS and Storage policy verification.
 - Production Engine deployment and secret configuration.
 - Full end-to-end verification across Admin, Vendor Portal, Customer App and Supabase.
@@ -80,7 +80,7 @@ Production requires an Admin key or the shared fallback. Trusted backends send t
 | GET | `/health` | Process health |
 | GET | `/admin` | Standalone Admin image review console |
 | POST | `/api/v1/normalize` | Normalize product name and extract pack size |
-| GET | `/api/v1/diagnostics` | Read-only check of required Supabase catalogue tables |
+| GET | `/api/v1/diagnostics` | Read-only check of catalogue table columns and configured Storage bucket |
 | POST | `/api/v1/cache/clear` | Admin-only refresh of the in-memory catalogue cache |
 | POST | `/api/v1/search` | Search/rank approved Supabase catalogue products |
 | POST | `/api/v1/matches` | Match one imported/vendor product against the master catalogue |
