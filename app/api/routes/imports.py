@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from app.core.security import require_api_key
 from app.services.candidate_store import CandidateStore
 from app.services.csv_import import parse_product_csv
-from app.services.matching import rank_matches
+from app.services.matching import match_decision, rank_matches
 from app.services.normalization import normalize_text
 from app.services.supabase_catalogue import CatalogueNotConfigured, SupabaseCatalogue
 
@@ -35,7 +35,7 @@ async def match_csv_import(file: UploadFile = File(...)) -> dict:
 
     staged_images = CandidateStore().list(limit=5000)
     image_by_filename = {
-        normalize_text(Path(item["original_filename"]).name): item
+        normalize_text(Path(item["original_filename"].replace("\\", "/")).name): item
         for item in staged_images
     }
 
@@ -50,13 +50,11 @@ async def match_csv_import(file: UploadFile = File(...)) -> dict:
         }
         matches = rank_matches(query, products, aliases, 5)
         best = matches[0] if matches else None
-        decision = (
-            "auto_link_candidate" if best and best["confidence"] >= 96
-            else "admin_review" if best and best["confidence"] >= 75
-            else "new_product_candidate"
-        )
+        decision = match_decision(matches)
+        if decision == "no_confident_match":
+            decision = "new_product_candidate"
         image_filename = row.get("image_filename") or ""
-        image_candidate = image_by_filename.get(normalize_text(Path(image_filename).name)) if image_filename else None
+        image_candidate = image_by_filename.get(normalize_text(Path(image_filename.replace("\\", "/")).name)) if image_filename else None
         results.append({
             "row_number": row["row_number"],
             "source": row,
