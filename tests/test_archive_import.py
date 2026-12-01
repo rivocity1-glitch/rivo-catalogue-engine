@@ -12,3 +12,13 @@ def test_lists_supported_archive_images():
     result = list_archive_images(buffer.getvalue())
     assert len(result) == 1
     assert result[0]["filename"] == "masala.png"
+
+
+def test_rejects_parent_path_entries():
+    import pytest
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("../outside.png", b"image")
+    with pytest.raises(ValueError):
+        list_archive_images(buffer.getvalue())
