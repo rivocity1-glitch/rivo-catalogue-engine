@@ -41,6 +41,12 @@ To package an extracted image folder into ZIP batches of 100:
 
     .\scripts\package_images.ps1 -SourceFolder "D:\Everest\Extracted" -OutputFolder ".\data\import\image-batches"
 
+To run the service in Docker with persistent local candidate storage:
+
+    docker compose up --build -d
+
+Deployment requirements: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 To run tests and lint locally:
 
     .\scripts\check.ps1
