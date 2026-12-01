@@ -2,6 +2,7 @@ from fastapi import FastAPI
 
 from app.api.routes.catalogue import router as catalogue_router
 from app.api.routes.health import router as health_router
+from app.api.routes.imports import router as imports_router
 from app.api.routes.images import router as images_router
 from app.api.routes.normalization import router as normalization_router
 from app.core.config import get_settings
@@ -20,3 +21,4 @@ app.include_router(health_router)
 app.include_router(normalization_router)
 app.include_router(catalogue_router)
 app.include_router(images_router)
+app.include_router(imports_router)
