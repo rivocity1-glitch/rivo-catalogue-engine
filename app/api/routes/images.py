@@ -1,8 +1,12 @@
+import io
+import mimetypes
 import uuid
+import zipfile
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from starlette.datastructures import Headers
 
 from app.core.config import get_settings
 from app.core.security import require_api_key
@@ -156,6 +160,60 @@ async def suggest_candidate_product_match(candidate_id: str) -> dict:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.post("/archives/import", status_code=201)
+async def import_zip_archive(
+    file: UploadFile = File(...),
+    rights_status: str = Form(default="unknown"),
+    rights_note: str | None = Form(default=None),
+) -> dict:
+    if not (file.filename or "").lower().endswith(".zip"):
+        raise HTTPException(status_code=415, detail="Upload ZIP. Extract 7z archives locally with 7-Zip first.")
+    raw = await file.read(100 * 1024 * 1024 + 1)
+    if len(raw) > 100 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="ZIP archive exceeds the 100 MB upload limit.")
+    try:
+        entries = list_archive_images(raw)
+        if len(entries) > 100:
+            raise ValueError("A single archive import is limited to 100 images.")
+        archive = zipfile.ZipFile(io.BytesIO(raw))
+    except (ValueError, OSError, zipfile.BadZipFile) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    results = []
+    for entry in entries:
+        try:
+            with archive.open(entry["archive_path"]) as image_file:
+                image_bytes = image_file.read(get_settings().max_image_upload_bytes + 1)
+            if len(image_bytes) > get_settings().max_image_upload_bytes:
+                results.append({"filename": entry["filename"], "error": "Image exceeds the configured upload limit."})
+                continue
+            content_type = mimetypes.guess_type(entry["filename"])[0] or "application/octet-stream"
+            upload = UploadFile(
+                file=io.BytesIO(image_bytes),
+                filename=entry["filename"],
+                headers=Headers({"content-type": content_type}),
+            )
+            result = await _stage_image(
+                upload,
+                source=f"archive:{Path(file.filename or 'upload.zip').name}",
+                source_url=None,
+                rights_status=rights_status,
+                rights_note=rights_note,
+                suggested_product_id=None,
+            )
+            results.append({"filename": entry["filename"], **result})
+        except HTTPException as exc:
+            results.append({"filename": entry["filename"], "error": exc.detail, "status_code": exc.status_code})
+    return {
+        "archive": Path(file.filename or "upload.zip").name,
+        "processed": len(results),
+        "created": sum(1 for item in results if item.get("candidate")),
+        "duplicates": sum(1 for item in results if item.get("duplicate")),
+        "failed": sum(1 for item in results if item.get("error")),
+        "results": results,
+    }
 
 
 @router.post("/archives/inspect")
