@@ -1,0 +1,6 @@
+product_name,brand,barcode,sku,pack_size,image_filename
+Demo Salt 1 kg,Demo Foods,8900000000001,DEMO-SALT-1KG,1 kg,demo-salt-1kg.webp
+Demo Turmeric Powder 100 g,Demo Spices,8900000000002,DEMO-TUR-100G,100 g,demo-turmeric-100g.webp
+Demo Tea 250 g,Demo Beverages,8900000000003,DEMO-TEA-250G,250 g,demo-tea-250g.webp
+Demo Bath Soap 125 g,Demo Care,8900000000004,DEMO-SOAP-125G,125 g,demo-soap-125g.webp
+Demo Shampoo 180 ml,Demo Care,8900000000005,DEMO-SHAM-180ML,180 ml,demo-shampoo-180ml.webp
