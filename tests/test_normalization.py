@@ -50,3 +50,8 @@ def test_multipack_size_is_converted_to_total_quantity():
 
 def test_multipack_name_normalizes_to_equivalent_single_pack():
     assert normalize_text("Juice 6 x 100 ml") == normalize_text("Juice 600 ml")
+
+
+def test_does_not_mutate_unrelated_brand_or_product_words():
+    assert normalize_text("Shampoo") == "shampoo"
+    assert normalize_text("Vim Dishwash") == "vim dishwash"
