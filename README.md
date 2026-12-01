@@ -109,6 +109,6 @@ The Engine reads master products and aliases. The Admin app publishes reviewed c
 
 - Vendor Portal Smart Import calls the Engine through the authenticated Supabase Edge Function proxy, with the existing database resolver retained as a temporary fallback if the Engine proxy is unavailable.
 - Admin Catalogue Management includes an Engine image-review queue and Supabase publishing flow.
-- Customer App master-image rendering remains outstanding.
+- Customer App store listings and product detail already fall back to approved master images when no vendor-owned image exists; live customer/vendor RLS verification remains outstanding.
 - Supabase Edge Function proxy source is in the Admin repository at `supabase/functions/catalogue-engine-proxy`.
 
