@@ -41,7 +41,7 @@ def normalize_text(value: str | None) -> str:
     if not value:
         return ""
     value = unicodedata.normalize("NFKC", value).casefold().translate(DEVANAGARI_DIGITS)
-    value = value.replace("&", " and ")
+    value = value.replace("&", " and ").replace("×", "x")
 
     for local_unit, english_unit in sorted(LOCAL_UNIT_ALIASES.items(), key=lambda item: len(item[0]), reverse=True):
         value = re.sub(rf"(\d+(?:\.\d+)?)\s*{re.escape(local_unit)}\b", rf"\1{english_unit}", value)
@@ -73,16 +73,23 @@ def normalize_product_name(value: str | None) -> NormalizedProductName:
     tokens = tuple(normalized.split())
     pack_value = None
     pack_unit = None
-    match = re.search(r"(\d+(?:\.\d+)?)\s*(g|ml|pcs?|pack)\b", normalized)
-    if match:
-        raw_value = float(match.group(1))
-        raw_unit = match.group(2)
-        base = UNIT_TO_BASE.get(raw_unit)
-        if base:
-            pack_unit, multiplier = base
-            pack_value = raw_value * multiplier
-        else:
-            pack_value, pack_unit = raw_value, raw_unit
+    multi_match = re.search(r"(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)(g|ml)\b", normalized)
+    if multi_match:
+        quantity = float(multi_match.group(1))
+        unit_value = float(multi_match.group(2))
+        pack_unit = multi_match.group(3)
+        pack_value = quantity * unit_value
+    else:
+        match = re.search(r"(\d+(?:\.\d+)?)\s*(g|ml|pcs?|pack)\b", normalized)
+        if match:
+            raw_value = float(match.group(1))
+            raw_unit = match.group(2)
+            base = UNIT_TO_BASE.get(raw_unit)
+            if base:
+                pack_unit, multiplier = base
+                pack_value = raw_value * multiplier
+            else:
+                pack_value, pack_unit = raw_value, raw_unit
     return NormalizedProductName(value or "", normalized, tokens, pack_value, pack_unit)
 
 
