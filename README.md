@@ -2,11 +2,11 @@
 
 Standalone Python service for RivoCity catalogue search, product normalization, matching, and image-candidate processing.
 
-## Implemented in V1
+## Implemented
 
 - FastAPI service and public health endpoint.
-- Product-name normalization across Latin and Devanagari text, common Indian retail spelling variants, and canonical pack-size extraction (kg/g and litre/ml).
-- Match scoring by barcode, normalized name, aliases, fuzzy name, brand, and pack size; SKU is supported when a source exposes it.
+- Product-name normalization across Latin and Devanagari scripts, common Indian retail spelling variants, and canonical pack-size extraction (kg/g and litre/ml).
+- Match scoring by barcode, normalized name, aliases, fuzzy name, brand, and pack size.
 - Read-only, paginated Supabase adapter for the existing `universal_products` and `universal_product_aliases` tables.
 - Image upload, validation, EXIF correction, white-background square 1000x1000 WebP conversion, SHA-256 and perceptual duplicate detection.
 - Local SQLite staging queue for image candidates (temporary workflow data only).
@@ -14,19 +14,21 @@ Standalone Python service for RivoCity catalogue search, product normalization, 
 - ZIP archive inspection and ingestion (up to 100 images per archive).
 - Image URL collection from explicitly allowlisted HTTPS hosts, with redirect blocking and public-IP checks.
 - CSV wholesaler import parsing and bulk matching, including exact image-filename association to staged candidates.
-- API-key protection for non-health API routes.
+- Role-specific API keys for Admin, Vendor and Customer operations.
+- Standalone Admin review console, plus an Admin app review/publish queue.
+- Supabase Edge Function proxy for authenticated Rivo app calls; Engine keys remain server-side.
 - GitHub Actions CI for tests and linting.
 
-## Deliberately not implemented yet
+## Remaining integration work
 
-- Writing approved images or aliases to Supabase.
-- Supabase Storage bucket creation or policy changes.
-- Automatic website crawling. URL collection only downloads user-supplied image URLs from explicitly allowlisted hosts.
-- In-service 7z extraction (extract with 7-Zip first, then use the included PowerShell script to create ZIP batches).
-- Admin/Vendor/Customer application integration.
-- Production deployment and end-to-end verification.
+- Customer App master-image fallback and authorized image delivery.
+- Live Supabase schema, RLS and Storage policy verification.
+- Production Engine deployment and secret configuration.
+- Full end-to-end verification across Admin, Vendor Portal, Customer App and Supabase.
+- Automatic website crawling is not enabled. URL collection downloads only user-supplied image URLs from explicitly allowlisted hosts.
+- In-service 7z extraction is not enabled. Extract with 7-Zip and use the included PowerShell script to create ZIP batches.
 
-These require live Supabase schema/RLS/Storage verification and image usage-rights confirmation. The engine does not create a second permanent product catalogue.
+The Engine does not create a second permanent product catalogue. Supabase remains the source of truth for master products, aliases and published image metadata. The Engine's SQLite database is only a local image-candidate staging queue.
 
 ## Windows setup
 
@@ -47,17 +49,28 @@ Sample synthetic wholesaler file: [examples/wholesaler_demo.csv](examples/wholes
 
 Application integration contract: [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md).
 
-Admin image-review console: http://127.0.0.1:8000/admin (enter the Admin API key in the page).\n\nAPI docs: http://127.0.0.1:8000/docs
+Standalone Admin review console: http://127.0.0.1:8000/admin.
+
+API docs: http://127.0.0.1:8000/docs
 
 ## Configuration
 
-Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server's `.env` to enable live catalogue search. Set `IMAGE_SOURCE_ALLOWED_HOSTS` to a comma-separated allowlist of exact HTTPS image-host names before using URL collection. Never place the service-role key in a mobile app or browser bundle. Use separate server-side keys: `RIVO_ENGINE_ADMIN_KEY` for image ingestion/review and diagnostics, `RIVO_ENGINE_VENDOR_KEY` for wholesaler CSV matching, and `RIVO_ENGINE_CUSTOMER_KEY` for customer-facing search. `RIVO_ENGINE_API_KEY` is a shared compatibility fallback; avoid it when role separation is required. Production requires an Admin key or the shared fallback. Remote trusted backends send the selected key as `X-Rivo-Engine-Key`; never embed keys in browser bundles or mobile apps.
+Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the Engine server's `.env` to enable catalogue reads and image-candidate product validation. Set `IMAGE_SOURCE_ALLOWED_HOSTS` to a comma-separated allowlist of exact HTTPS image-host names before using URL collection.
+
+Use separate server-side keys:
+- `RIVO_ENGINE_ADMIN_KEY` for image ingestion, review and diagnostics.
+- `RIVO_ENGINE_VENDOR_KEY` for product matching and wholesaler CSV analysis.
+- `RIVO_ENGINE_CUSTOMER_KEY` for customer-facing master-catalogue search.
+- `RIVO_ENGINE_API_KEY` is a shared compatibility fallback; avoid it when role separation is required.
+
+Production requires an Admin key or the shared fallback. Trusted backends send the selected key as `X-Rivo-Engine-Key`. Never embed Engine keys or the Supabase service-role key in browser bundles or mobile apps.
 
 ## API
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Process health |
+| GET | `/admin` | Standalone Admin image review console |
 | POST | `/api/v1/normalize` | Normalize product name and extract pack size |
 | GET | `/api/v1/diagnostics` | Read-only check of required Supabase catalogue tables |
 | POST | `/api/v1/cache/clear` | Admin-only refresh of the in-memory catalogue cache |
@@ -82,20 +95,20 @@ Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server's `.env` to ena
     pytest
     ruff check .
 
-## Existing Supabase contract observed in Vendor Portal
+## Existing Supabase contract observed in the Rivo apps
 
-The existing smart-import pipeline references:
-- `universal_products(id,name,brand,category_id,barcode,manufacturer,weight,source_catalogue_id,image_url)`
+The application code references:
+- `universal_products(id,name,brand,category_id,barcode,manufacturer,weight,source_catalogue_id,image_url,candidate_image_url,verification_status,data_review_status)`
 - `universal_product_aliases(universal_product_id,alias)`
-- `universal_product_images(universal_product_id,image_url,is_primary,created_at)`
+- `universal_product_images(id,universal_product_id,image_url,is_primary,source,created_by,created_at)`
+- Storage bucket `product-images` for Admin-managed master images and vendor-owned image objects.
 
-Search and matching read the first two tables; diagnostics also probes the image table. Before adding writes, verify actual live definitions, constraints, RLS policies, Storage bucket and access policies. Frontend code is not proof of live database permissions.
+The Engine reads master products and aliases. The Admin app publishes reviewed candidate images to the existing bucket and image metadata table using the authenticated Admin session. Confirm the live schema, bucket visibility and RLS policies before production rollout; repository code is not proof of live database permissions.
 
-## Roadmap
+## Current integration status
 
-1. Verify live Supabase schema and security policies.
-2. Add approved image export to the verified master-image bucket and image metadata table.
-3. Add safe bulk import from CSV + image archives (including 7z).
-4. Add authorized brand/distributor sources where reuse rights permit.
-5. Build Admin review screens and integrate Vendor Portal matching and Customer App search.
-6. Run end-to-end tests before enabling production traffic.
+- Vendor Portal Smart Import calls the Engine through the authenticated Supabase Edge Function proxy, with the existing database resolver retained as a temporary fallback if the Engine proxy is unavailable.
+- Admin Catalogue Management includes an Engine image-review queue and Supabase publishing flow.
+- Customer App master-image rendering remains outstanding.
+- Supabase Edge Function proxy source is in the Admin repository at `supabase/functions/catalogue-engine-proxy`.
+
