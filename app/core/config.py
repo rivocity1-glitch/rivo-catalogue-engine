@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     app_port: int = 8000
     log_level: str = "INFO"
     api_key: str | None = Field(default=None, validation_alias="RIVO_ENGINE_API_KEY")
+    admin_api_key: str | None = Field(default=None, validation_alias="RIVO_ENGINE_ADMIN_KEY")
+    vendor_api_key: str | None = Field(default=None, validation_alias="RIVO_ENGINE_VENDOR_KEY")
+    customer_api_key: str | None = Field(default=None, validation_alias="RIVO_ENGINE_CUSTOMER_KEY")
 
     # Credentials stay server-side. Never expose the service-role key to clients.
     supabase_url: str | None = None
