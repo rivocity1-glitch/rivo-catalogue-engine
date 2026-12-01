@@ -100,6 +100,9 @@ async def create_image_candidates_batch(
 ) -> dict:
     if not files or len(files) > 100:
         raise HTTPException(status_code=422, detail="Upload between 1 and 100 image files per batch.")
+    known_total = sum(file.size or 0 for file in files)
+    if known_total > 100 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Batch upload exceeds the 100 MB total limit.")
     results = []
     for file in files:
         try:
