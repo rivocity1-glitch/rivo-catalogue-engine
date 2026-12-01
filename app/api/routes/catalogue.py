@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.security import require_api_key
 from app.schemas.catalogue import ProductMatchBatchRequest, ProductMatchRequest, ProductSearchRequest
-from app.services.matching import rank_matches
+from app.services.matching import match_decision, rank_matches
 from app.services.supabase_catalogue import CatalogueNotConfigured, SupabaseCatalogue
 
 router = APIRouter(prefix="/api/v1", tags=["catalogue"], dependencies=[Depends(require_api_key)])
@@ -16,12 +16,7 @@ async def _load_catalogue():
 
 
 def _decision(matches: list[dict]) -> str:
-    best = matches[0] if matches else None
-    if best and best["confidence"] >= 96:
-        return "auto_link_candidate"
-    if best and best["confidence"] >= 75:
-        return "admin_review"
-    return "no_confident_match"
+    return match_decision(matches)
 
 
 @router.post("/search")
