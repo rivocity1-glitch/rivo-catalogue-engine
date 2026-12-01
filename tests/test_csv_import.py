@@ -13,7 +13,7 @@ def test_parses_common_wholesaler_headers():
 
 
 def test_supports_semicolon_delimited_csv():
-    raw = "product_name;brand;weight\nAmul Milk;Amul;500 ml\n".encode()
+    raw = b"product_name;brand;weight\nAmul Milk;Amul;500 ml\n"
     rows = parse_product_csv(raw)
     assert rows[0]["name"] == "Amul Milk"
 
