@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 from starlette.datastructures import Headers
 
 from app.core.config import get_settings
@@ -19,6 +20,13 @@ from app.services.supabase_catalogue import CatalogueNotConfigured, SupabaseCata
 
 router = APIRouter(prefix="/api/v1/images", tags=["image candidates"], dependencies=[Depends(require_api_key)])
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
+
+class ImageUrlBatchRequest(BaseModel):
+    urls: list[str] = Field(min_length=1, max_length=100)
+    source: str | None = None
+    rights_status: str = "unknown"
+    rights_note: str | None = None
 
 
 async def _stage_image(
@@ -121,6 +129,29 @@ async def collect_image_from_url(
     return {
         **result,
         "message": "Downloaded image staged for review; it has not been published to the shared catalogue.",
+    }
+
+
+@router.post("/collect-urls", status_code=201)
+async def collect_image_urls_batch(payload: ImageUrlBatchRequest) -> dict:
+    results = []
+    for url in payload.urls:
+        try:
+            results.append(await collect_image_from_url(
+                url=url,
+                source=payload.source,
+                rights_status=payload.rights_status,
+                rights_note=payload.rights_note,
+                suggested_product_id=None,
+            ))
+        except HTTPException as exc:
+            results.append({"url": url, "error": exc.detail, "status_code": exc.status_code})
+    return {
+        "processed": len(results),
+        "staged": sum(1 for item in results if item.get("candidate")),
+        "duplicates": sum(1 for item in results if item.get("duplicate")),
+        "failed": sum(1 for item in results if item.get("error")),
+        "results": results,
     }
 
 
