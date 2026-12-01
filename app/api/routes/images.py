@@ -333,6 +333,8 @@ async def review_image_candidate(
     if action == "approve_for_export":
         if rights_status not in {"licensed", "permission_granted", "public_domain", "internal_asset"}:
             raise HTTPException(status_code=422, detail="Verified usage rights are required.")
+        if not rights_note or not rights_note.strip():
+            raise HTTPException(status_code=422, detail="Add a note or evidence reference for the usage rights.")
         if not product_id:
             raise HTTPException(status_code=422, detail="product_id is required before approval.")
         try:
@@ -344,8 +346,15 @@ async def review_image_candidate(
         if not product:
             raise HTTPException(status_code=404, detail="The selected master product does not exist.")
     store = CandidateStore()
-    if not store.get(candidate_id):
+    candidate = store.get(candidate_id)
+    if not candidate:
         raise HTTPException(status_code=404, detail="Candidate not found.")
+    if action == "approve_for_export":
+        candidate_file = store.images / candidate["stored_filename"]
+        if not candidate_file.is_file():
+            raise HTTPException(status_code=404, detail="Candidate image file is missing.")
+        if not candidate.get("source") and not candidate.get("source_url"):
+            raise HTTPException(status_code=422, detail="Record the image source before approval.")
     updated = store.update_status(
         candidate_id,
         "approved_for_export" if action == "approve_for_export" else "rejected",
