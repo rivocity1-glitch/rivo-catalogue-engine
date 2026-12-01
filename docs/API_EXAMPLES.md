@@ -27,6 +27,14 @@ If RIVO_ENGINE_API_KEY is set in .env, send it as X-Rivo-Engine-Key. The example
 
 The endpoint parses up to 1,000 rows and suggests master-product matches. It does not create products or vendor inventory.
 
+## Collect an image from an approved URL
+
+First add the exact image host to IMAGE_SOURCE_ALLOWED_HOSTS in .env and restart the service.
+
+    curl.exe -X POST "http://127.0.0.1:8000/api/v1/images/collect-url" -H "X-Rivo-Engine-Key: YOUR_ENGINE_KEY" -F "url=https://images.example.com/product.webp" -F "source=approved manufacturer image host" -F "rights_status=unknown"
+
+Only user-supplied HTTPS image URLs from allowlisted hosts are fetched. Redirects are rejected. The candidate remains pending until usage rights are verified and an Admin reviews it.
+
 ## Upload a single image candidate
 
     curl.exe -X POST "http://127.0.0.1:8000/api/v1/images/candidates" -H "X-Rivo-Engine-Key: YOUR_ENGINE_KEY" -F "file=@C:\path\to\product.png" -F "source=manufacturer catalogue" -F "rights_status=unknown"
