@@ -54,12 +54,17 @@ Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server's `.env` to ena
 | GET | `/health` | Process health |
 | POST | `/api/v1/normalize` | Normalize product name and extract pack size |
 | POST | `/api/v1/search` | Search/rank approved Supabase catalogue products |
-| POST | `/api/v1/matches` | Match an imported/vendor product against the master catalogue |
+| POST | `/api/v1/matches` | Match one imported/vendor product against the master catalogue |
+| POST | `/api/v1/matches/batch` | Match up to 500 imported products in one request |
+| POST | `/api/v1/imports/csv` | Parse a wholesaler CSV and suggest master-product matches |
 | POST | `/api/v1/images/candidates` | Upload/process an image candidate |
 | GET | `/api/v1/images/candidates` | List staged candidates |
 | GET | `/api/v1/images/candidates/{id}/file` | Retrieve staged WebP |
 | POST | `/api/v1/images/candidates/{id}/review` | Approve for controlled export or reject |
 | POST | `/api/v1/images/archives/inspect` | Inspect a ZIP for supported image files |
+| POST | `/api/v1/images/archives/import` | Process up to 100 images from a ZIP into staging |
+| POST | `/api/v1/images/candidates/batch` | Upload up to 100 loose image files |
+| POST | `/api/v1/images/candidates/{id}/suggest-match` | Suggest master products from an image filename |
 
 ## Tests
 
