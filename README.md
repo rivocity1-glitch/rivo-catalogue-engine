@@ -5,14 +5,15 @@ Standalone Python service for RivoCity catalogue search, product normalization, 
 ## Implemented in V1
 
 - FastAPI service and public health endpoint.
-- Product-name normalization with common unit and Indian retail spelling variants.
+- Product-name normalization, common Indian retail spelling variants, and canonical pack-size extraction (kg/g and litre/ml).
 - Match scoring by barcode, SKU, normalized name, aliases, fuzzy name, brand, and pack size.
-- Read-only Supabase adapter for existing `universal_products` and `universal_product_aliases` tables.
-- Image upload, validation, square 1000x1000 WebP conversion, SHA-256 and perceptual duplicate detection.
+- Read-only, paginated Supabase adapter for existing `universal_products` and `universal_product_aliases` tables.
+- Image upload, validation, EXIF correction, white-background square 1000x1000 WebP conversion, SHA-256 and perceptual duplicate detection.
 - Local SQLite staging queue for image candidates (temporary workflow data only).
 - Candidate review metadata and image retrieval.
 - ZIP archive inspection.
 - API-key protection for non-health API routes.
+- GitHub Actions CI for tests and linting.
 
 ## Deliberately not implemented yet
 
@@ -81,6 +82,6 @@ The adapter reads the first two tables only. Before adding writes, verify actual
 1. Verify live Supabase schema and security policies.
 2. Add approved image export to the verified master-image bucket and image metadata table.
 3. Add safe bulk import from CSV + image archives (including 7z).
-4. Add authorized brand/distributor sources where image reuse is permitted.
-5. Build Admin review UI and integrate Vendor Portal matching and Customer App search.
+4. Add authorized brand/distributor sources where reuse rights permit.
+5. Build Admin review screens and integrate Vendor Portal matching and Customer App search.
 6. Run end-to-end tests before enabling production traffic.
