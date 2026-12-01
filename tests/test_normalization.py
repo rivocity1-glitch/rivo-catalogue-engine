@@ -39,3 +39,10 @@ def test_preserves_marathi_product_names_and_pack_units():
     assert marathi_kilo.normalized == marathi_grams.normalized
     assert marathi_kilo.pack_value == marathi_grams.pack_value == 1000
     assert marathi_kilo.pack_unit == marathi_grams.pack_unit == "g"
+
+
+def test_multipack_size_is_converted_to_total_quantity():
+    six_small = normalize_product_name("Juice 6 x 100 ml")
+    one_large = normalize_product_name("Juice 600 ml")
+    assert six_small.pack_value == one_large.pack_value == 600
+    assert six_small.pack_unit == one_large.pack_unit == "ml"
