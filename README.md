@@ -7,11 +7,12 @@ Standalone Python service for RivoCity catalogue search, product normalization, 
 - FastAPI service and public health endpoint.
 - Product-name normalization, common Indian retail spelling variants, and canonical pack-size extraction (kg/g and litre/ml).
 - Match scoring by barcode, normalized name, aliases, fuzzy name, brand, and pack size; SKU is supported when a source exposes it.
-- Read-only, paginated Supabase adapter for existing `universal_products` and `universal_product_aliases` tables.
+- Read-only, paginated Supabase adapter for the existing `universal_products` and `universal_product_aliases` tables.
 - Image upload, validation, EXIF correction, white-background square 1000x1000 WebP conversion, SHA-256 and perceptual duplicate detection.
 - Local SQLite staging queue for image candidates (temporary workflow data only).
-- Candidate review metadata and image retrieval.
-- ZIP archive inspection and ingestion (up to 100 images per archive).\n- CSV wholesaler import parsing and bulk matching, including exact image-filename association to staged candidates.
+- Candidate review metadata, image retrieval, and filename-based product suggestions.
+- ZIP archive inspection and ingestion (up to 100 images per archive).
+- CSV wholesaler import parsing and bulk matching, including exact image-filename association to staged candidates.
 - API-key protection for non-health API routes.
 - GitHub Actions CI for tests and linting.
 
@@ -28,18 +29,14 @@ These require live Supabase schema/RLS/Storage verification and image usage-righ
 
 ## Windows setup
 
-Requires Python 3.11+.
+Requires Python 3.11+. From the repository root, run:
 
-```powershell
-git clone https://github.com/rivocity1-glitch/rivo-catalogue-engine.git
-cd rivo-catalogue-engine
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -e ".[dev]"
-Copy-Item .env.example .env
-uvicorn app.main:app --reload
-```
+    .\scripts\setup.ps1
+    .\scripts\run.ps1
+
+To run tests and lint locally:
+
+    .\scripts\check.ps1
 
 API docs: http://127.0.0.1:8000/docs
 
@@ -58,20 +55,18 @@ Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server's `.env` to ena
 | POST | `/api/v1/matches/batch` | Match up to 500 imported products in one request |
 | POST | `/api/v1/imports/csv` | Parse a wholesaler CSV and suggest master-product matches |
 | POST | `/api/v1/images/candidates` | Upload/process an image candidate |
+| POST | `/api/v1/images/candidates/batch` | Upload up to 100 loose image files |
 | GET | `/api/v1/images/candidates` | List staged candidates |
 | GET | `/api/v1/images/candidates/{id}/file` | Retrieve staged WebP |
-| POST | `/api/v1/images/candidates/{id}/review` | Approve for controlled export or reject |
-| POST | `/api/v1/images/archives/inspect` | Inspect a ZIP for supported image files |\n| POST | `/api/v1/images/archives/import` | Process up to 100 images from a ZIP into staging |
-| POST | `/api/v1/images/archives/import` | Process up to 100 images from a ZIP into staging |
-| POST | `/api/v1/images/candidates/batch` | Upload up to 100 loose image files |
 | POST | `/api/v1/images/candidates/{id}/suggest-match` | Suggest master products from an image filename |
+| POST | `/api/v1/images/candidates/{id}/review` | Approve for controlled export or reject |
+| POST | `/api/v1/images/archives/inspect` | Inspect a ZIP for supported image files |
+| POST | `/api/v1/images/archives/import` | Process up to 100 images from a ZIP into staging |
 
 ## Tests
 
-```powershell
-pytest
-ruff check .
-```
+    pytest
+    ruff check .
 
 ## Existing Supabase contract observed in Vendor Portal
 
