@@ -1,5 +1,5 @@
-import csv
 import io
+import csv  # noqa: I001
 
 
 HEADER_ALIASES = {
