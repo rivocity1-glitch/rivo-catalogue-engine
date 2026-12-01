@@ -9,11 +9,16 @@ class Settings(BaseSettings):
     app_host: str = "127.0.0.1"
     app_port: int = 8000
     log_level: str = "INFO"
+    api_key: str | None = None
 
-    # Credentials stay server-side. Do not expose the service-role key to clients.
+    # Credentials stay server-side. Never expose the service-role key to clients.
     supabase_url: str | None = None
     supabase_anon_key: str | None = None
     supabase_service_role_key: str | None = None
+
+    local_data_dir: str = "./data/runtime"
+    max_image_upload_bytes: int = 12 * 1024 * 1024
+    image_size: int = 1000
 
     model_config = SettingsConfigDict(
         env_file=".env",
