@@ -47,7 +47,7 @@ Sample synthetic wholesaler file: [examples/wholesaler_demo.csv](examples/wholes
 
 Application integration contract: [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md).
 
-API docs: http://127.0.0.1:8000/docs
+Admin image-review console: http://127.0.0.1:8000/admin (enter the Admin API key in the page).\n\nAPI docs: http://127.0.0.1:8000/docs
 
 ## Configuration
 
