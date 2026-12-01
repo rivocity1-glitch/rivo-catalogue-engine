@@ -65,10 +65,16 @@ class CandidateStore:
             ))
         return self.get(candidate["id"])
 
+    @staticmethod
+    def _deserialize(row: sqlite3.Row) -> dict:
+        item = dict(row)
+        item["metadata"] = json.loads(item.pop("metadata_json") or "{}")
+        return item
+
     def get(self, candidate_id: str) -> dict | None:
         with self._connect() as db:
             row = db.execute("SELECT * FROM image_candidates WHERE id = ?", (candidate_id,)).fetchone()
-        return dict(row) if row else None
+        return self._deserialize(row) if row else None
 
     def list(self, status: str | None = None, limit: int = 100) -> list[dict]:
         with self._connect() as db:
@@ -76,7 +82,7 @@ class CandidateStore:
                 rows = db.execute("SELECT * FROM image_candidates WHERE status = ? ORDER BY created_at DESC LIMIT ?", (status, limit)).fetchall()
             else:
                 rows = db.execute("SELECT * FROM image_candidates ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
-        return [dict(row) for row in rows]
+        return [self._deserialize(row) for row in rows]
 
     def update_status(self, candidate_id: str, status: str, rights_status: str | None = None, rights_note: str | None = None, suggested_product_id: str | None = None) -> dict | None:
         with self._connect() as db:
