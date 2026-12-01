@@ -1,4 +1,4 @@
-import io
+import io  # noqa: I001
 import zipfile
 from pathlib import PurePosixPath
 
