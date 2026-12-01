@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from app.core.security import require_api_key
 from app.schemas.catalogue import ProductMatchRequest, ProductSearchRequest
 from app.services.matching import rank_matches
 from app.services.supabase_catalogue import CatalogueNotConfigured, SupabaseCatalogue
 
-router = APIRouter(prefix="/api/v1", tags=["catalogue"])
+router = APIRouter(prefix="/api/v1", tags=["catalogue"], dependencies=[Depends(require_api_key)])
 
 
 @router.post("/search")
@@ -35,7 +36,11 @@ async def match_product(payload: ProductMatchRequest) -> dict:
             "input": payload.model_dump(),
             "best_match": best,
             "matches": matches,
-            "decision": "auto_link_candidate" if best and best["confidence"] >= 96 else "admin_review" if best and best["confidence"] >= 75 else "no_confident_match",
+            "decision": (
+                "auto_link_candidate" if best and best["confidence"] >= 96
+                else "admin_review" if best and best["confidence"] >= 75
+                else "no_confident_match"
+            ),
         }
     except CatalogueNotConfigured as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
