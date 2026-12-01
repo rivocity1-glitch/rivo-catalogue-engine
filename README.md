@@ -5,7 +5,7 @@ Standalone Python service for RivoCity catalogue search, product normalization, 
 ## Implemented in V1
 
 - FastAPI service and public health endpoint.
-- Product-name normalization, common Indian retail spelling variants, and canonical pack-size extraction (kg/g and litre/ml).
+- Product-name normalization across Latin and Devanagari text, common Indian retail spelling variants, and canonical pack-size extraction (kg/g and litre/ml).
 - Match scoring by barcode, normalized name, aliases, fuzzy name, brand, and pack size; SKU is supported when a source exposes it.
 - Read-only, paginated Supabase adapter for the existing `universal_products` and `universal_product_aliases` tables.
 - Image upload, validation, EXIF correction, white-background square 1000x1000 WebP conversion, SHA-256 and perceptual duplicate detection.
