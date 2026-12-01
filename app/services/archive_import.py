@@ -1,6 +1,6 @@
 import io
-import zipfile
 from pathlib import PurePosixPath
+import zipfile
 
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
