@@ -1,7 +1,7 @@
 import asyncio
 import ipaddress
-from pathlib import PurePosixPath
 import socket
+from pathlib import PurePosixPath
 from urllib.parse import unquote, urlsplit
 
 import httpx
