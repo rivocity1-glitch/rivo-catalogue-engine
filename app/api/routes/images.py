@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from starlette.datastructures import Headers
 
 from app.core.config import get_settings
-from app.core.security import require_api_key
+from app.core.security import require_admin_api_key
 from app.services.archive_import import list_archive_images
 from app.services.candidate_store import CandidateStore
 from app.services.image_processing import perceptually_similar, process_image
@@ -18,7 +18,7 @@ from app.services.matching import rank_matches
 from app.services.safe_download import download_authorized_image
 from app.services.supabase_catalogue import CatalogueNotConfigured, SupabaseCatalogue
 
-router = APIRouter(prefix="/api/v1/images", tags=["image candidates"], dependencies=[Depends(require_api_key)])
+router = APIRouter(prefix="/api/v1/images", tags=["image candidates"], dependencies=[Depends(require_admin_api_key)])
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
 
 
