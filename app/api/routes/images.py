@@ -1,11 +1,16 @@
+import csv
 import io
 import mimetypes
+import os
+import re
+import tempfile
 import uuid
 import zipfile
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field
 from starlette.datastructures import Headers
 
@@ -204,6 +209,81 @@ async def create_image_candidates_batch(
         "failed": sum(1 for item in results if item.get("error")),
         "results": results,
     }
+
+
+@router.get("/export")
+def export_approved_image_bundle():
+    store = CandidateStore()
+    candidates = store.list(status="approved_for_export", limit=5000)
+    if not candidates:
+        raise HTTPException(status_code=404, detail="There are no approved image candidates to export.")
+
+    export_rows = []
+    validated = []
+    for candidate in candidates:
+        product_id = str(candidate.get("suggested_product_id") or "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", product_id):
+            continue
+        if candidate.get("rights_status") not in {"licensed", "permission_granted", "public_domain", "internal_asset"}:
+            continue
+        if not (candidate.get("rights_note") or "").strip():
+            continue
+        if not (candidate.get("source") or candidate.get("source_url")):
+            continue
+        image_path = store.images / candidate["stored_filename"]
+        if not image_path.is_file() or image_path.parent.resolve() != store.images.resolve():
+            raise HTTPException(
+                status_code=409,
+                detail=f"Approved image file is missing for candidate {candidate['id']}.",
+            )
+        archive_name = f"images/{product_id}/{candidate['id']}.webp"
+        validated.append((candidate, image_path, archive_name))
+        export_rows.append({
+            "product_id": product_id,
+            "candidate_id": candidate["id"],
+            "archive_path": archive_name,
+            "original_filename": candidate["original_filename"],
+            "sha256": candidate["sha256"],
+            "source": candidate.get("source") or "",
+            "source_url": candidate.get("source_url") or "",
+            "rights_status": candidate["rights_status"],
+            "rights_note": candidate.get("rights_note") or "",
+        })
+
+    if not validated:
+        raise HTTPException(
+            status_code=409,
+            detail="No candidates meet the export requirements: product ID, source, verified rights status, and evidence note.",
+        )
+
+    temp = tempfile.NamedTemporaryFile(prefix="rivo-approved-images-", suffix=".zip", delete=False)
+    temp_path = temp.name
+    temp.close()
+    try:
+        with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+            manifest = io.StringIO(newline="")
+            writer = csv.DictWriter(
+                manifest,
+                fieldnames=[
+                    "product_id", "candidate_id", "archive_path", "original_filename",
+                    "sha256", "source", "source_url", "rights_status", "rights_note",
+                ],
+            )
+            writer.writeheader()
+            writer.writerows(export_rows)
+            archive.writestr("manifest.csv", manifest.getvalue().encode("utf-8-sig"))
+            for _, image_path, archive_name in validated:
+                archive.write(image_path, archive_name)
+    except Exception:
+        os.unlink(temp_path)
+        raise
+
+    return FileResponse(
+        temp_path,
+        media_type="application/zip",
+        filename="rivo-approved-master-images.zip",
+        background=BackgroundTask(os.unlink, temp_path),
+    )
 
 
 @router.get("/candidates")
