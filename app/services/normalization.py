@@ -55,6 +55,11 @@ def normalize_text(value: str | None) -> str:
     value = re.sub(r"(\d+(?:\.\d+)?)\s*kg\b", lambda m: f"{float(m.group(1)) * 1000:g}g", value)
     value = re.sub(r"(\d+(?:\.\d+)?)\s*l\b", lambda m: f"{float(m.group(1)) * 1000:g}ml", value)
     value = re.sub(r"(\d+(?:\.\d+)?)\s*(g|ml|pcs|pack)\b", r"\1\2", value)
+    value = re.sub(
+        r"(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)(g|ml)\b",
+        lambda match: f"{float(match.group(1)) * float(match.group(2)):g}{match.group(3)}",
+        value,
+    )
 
     cleaned = []
     for character in value:
