@@ -312,7 +312,7 @@ async def suggest_candidate_product_match(candidate_id: str) -> dict:
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidate not found.")
     filename_stem = Path(candidate["original_filename"]).stem
-    query_name = filename_stem.replace("_", " ").replace("-", " ")
+    query_name = re.sub(r"[_-]+", " ", filename_stem)
     try:
         catalogue = SupabaseCatalogue()
         products = await catalogue.fetch_products(limit=10000)
