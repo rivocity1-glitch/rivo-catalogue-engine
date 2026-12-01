@@ -8,7 +8,7 @@ HEADER_ALIASES = {
     "barcode": {"barcode", "ean", "gtin", "upc", "ean code", "barcode number"},
     "sku": {"sku", "item code", "item_code", "product code", "product_code"},
     "weight": {"weight", "pack size", "pack_size", "size", "variant", "net quantity", "net weight"},
-    "image_filename": {"image", "image file", "image_filename", "image file name", "photo"},
+    "image_filename": {"image", "image file", "image_filename", "image file name", "image filename", "photo"},
 }
 
 
