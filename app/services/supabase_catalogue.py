@@ -105,7 +105,6 @@ class SupabaseCatalogue:
         rows = await self._get_page("universal_products", params, 0)
         return rows[0] if rows else None
 
-
     async def diagnose_schema(self) -> dict[str, dict]:
         checks = {
             "universal_products": self.PRODUCT_COLUMNS,
