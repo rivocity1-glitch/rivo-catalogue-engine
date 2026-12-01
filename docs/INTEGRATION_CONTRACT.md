@@ -30,9 +30,9 @@ The manual Add/Edit Product flow continues to call the existing master-linking R
 
 ## Customer App
 
-The Customer key is reserved for `POST /api/v1/search`. Customer-facing master-image rendering is not yet integrated. The current search response intentionally omits image URLs.
+The Customer key is reserved for `POST /api/v1/search`. The Customer App's current `shared-product-images` branch already falls back to `universal_product_images` and then `universal_products.image_url` when a vendor listing has no vendor-owned image. This behavior exists in the store product list and product detail screen. Vendor-uploaded images remain the first choice; the shared master image fills only an empty vendor image field.
 
-The Customer App must resolve the master image through the approved master-product relationship, not through a vendor listing's image field. The final image-delivery method still needs live Storage/RLS verification; do not expose a service-role key or copy private master-image paths into vendor product rows.
+The current customer image fallback reads Supabase directly using the app's public client. Confirm the live RLS policies allow customer reads of approved master image metadata and the corresponding Storage objects, while preventing vendor sessions from reading master image metadata. Do not expose a service-role key or copy master image URLs into vendor product rows.
 
 ## Rivo Admin
 
@@ -74,5 +74,5 @@ The Engine also includes a standalone local review console at `/admin`. For norm
 1. Verify the live Supabase table definitions, Storage bucket visibility, and RLS policies against the existing app code.
 2. Deploy the Engine to a persistent runtime and configure its role keys.
 3. Set the Supabase Edge Function secrets and deploy `catalogue-engine-proxy`.
-4. Integrate Customer App master-image rendering and its authorized image-delivery path.
+4. Verify Customer App master-image fallback and the customer/vendor RLS boundaries on the live Supabase project.
 5. Run end-to-end tests across Admin, Vendor Portal, Customer App, and Supabase.
