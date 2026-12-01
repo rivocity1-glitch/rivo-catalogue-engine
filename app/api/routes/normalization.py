@@ -1,9 +1,10 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from app.core.security import require_api_key
 from app.services.normalization import normalize_product_name
 
-router = APIRouter(prefix="/api/v1", tags=["normalization"])
+router = APIRouter(prefix="/api/v1", tags=["normalization"], dependencies=[Depends(require_api_key)])
 
 
 class NormalizeRequest(BaseModel):
