@@ -114,15 +114,53 @@ class SupabaseCatalogue:
 
     async def diagnose_schema(self) -> dict[str, dict]:
         checks = {
-            "universal_products": self.PRODUCT_COLUMNS,
+            "universal_products": (
+                "id,name,brand,category_id,barcode,manufacturer,weight,source_catalogue_id,"
+                "image_url,candidate_image_url,verification_status,data_review_status"
+            ),
             "universal_product_aliases": self.ALIAS_COLUMNS,
-            "universal_product_images": "universal_product_id,image_url,is_primary,created_at",
+            "universal_product_images": (
+                "id,universal_product_id,image_url,is_primary,source,created_by,created_at"
+            ),
         }
         results: dict[str, dict] = {}
         for table, columns in checks.items():
             try:
                 await self._get_page(table, {"select": columns, "limit": "1"}, 0)
-                results[table] = {"ok": True}
+                results[table] = {"ok": True, "columns_checked": columns.split(",")}
             except Exception as exc:
                 results[table] = {"ok": False, "error": str(exc)[:400]}
+
+        bucket = get_settings().master_image_bucket
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                response = await client.get(
+                    f"{self.base_url}/storage/v1/bucket/{bucket}",
+                    headers=self.headers,
+                )
+            if response.status_code >= 400:
+                results["storage_bucket"] = {
+                    "ok": False,
+                    "bucket": bucket,
+                    "error": f"HTTP {response.status_code}: {response.text[:300]}",
+                }
+            else:
+                bucket_info = response.json()
+                is_public = bool(bucket_info.get("public"))
+                results["storage_bucket"] = {
+                    "ok": True,
+                    "bucket": bucket,
+                    "public": is_public,
+                    "security_note": (
+                        "Public bucket: objects are readable by anyone with their URL."
+                        if is_public
+                        else "Private bucket: the current Customer App direct-URL fallback needs signed-URL delivery."
+                    ),
+                }
+        except Exception as exc:
+            results["storage_bucket"] = {
+                "ok": False,
+                "bucket": bucket,
+                "error": str(exc)[:400],
+            }
         return results
