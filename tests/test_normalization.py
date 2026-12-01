@@ -46,3 +46,7 @@ def test_multipack_size_is_converted_to_total_quantity():
     one_large = normalize_product_name("Juice 600 ml")
     assert six_small.pack_value == one_large.pack_value == 600
     assert six_small.pack_unit == one_large.pack_unit == "ml"
+
+
+def test_multipack_name_normalizes_to_equivalent_single_pack():
+    assert normalize_text("Juice 6 x 100 ml") == normalize_text("Juice 600 ml")
