@@ -15,7 +15,10 @@ Engine keys and the Supabase service-role key must never be placed in a browser 
 
 ## Database migration prerequisite
 
-Apply `20261201000000_vendor_master_image_isolation.sql` from the Admin or Vendor Portal repository before rollout. It removes exact shared-master image URL copies from vendor listing image fields while preserving other vendor-owned URLs, removes the public SELECT policy on `universal_product_images`, and limits metadata reads to authenticated customers and Admin users. It also defensively removes the legacy vendor-to-master image sync trigger.
+Apply the following migrations in timestamp order from the Admin or Vendor Portal repository before rollout:
+
+1. `20261201000000_vendor_master_image_isolation.sql` removes exact shared-master image URL copies from vendor listing image fields while preserving other vendor-owned URLs, removes the public SELECT policy on `universal_product_images`, and limits metadata reads to authenticated customers and Admin users. It also defensively removes the legacy vendor-to-master image sync trigger.
+2. `20261201001000_vendor_import_image_ownership.sql` updates the vendor import RPC so future imports write only vendor-supplied image URLs and never copy the master image URL into `products.image_url`.
 
 The existing `product-images` Storage bucket is still public. Vendor accounts no longer receive master URLs through the gallery table or vendor listing image fields, but a person who already knows a public object URL can still retrieve the object. Strict object-level confidentiality requires a private bucket and customer-authorized signed-URL delivery.
 
