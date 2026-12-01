@@ -13,6 +13,12 @@ This document records the current integration design and implementation boundari
 
 Engine keys and the Supabase service-role key must never be placed in a browser bundle or mobile app. Rivo clients call the `catalogue-engine-proxy` Supabase Edge Function, which authenticates the Supabase session, verifies the caller in the `vendors`, `customers`, or `admin_users` table (Admin actions require the `super_admin` role), and adds the Engine key server-side.
 
+## Database migration prerequisite
+
+Apply `20261201000000_vendor_master_image_isolation.sql` from the Admin or Vendor Portal repository before rollout. It removes exact shared-master image URL copies from vendor listing image fields while preserving other vendor-owned URLs, removes the public SELECT policy on `universal_product_images`, and limits metadata reads to authenticated customers and Admin users. It also defensively removes the legacy vendor-to-master image sync trigger.
+
+The existing `product-images` Storage bucket is still public. Vendor accounts no longer receive master URLs through the gallery table or vendor listing image fields, but a person who already knows a public object URL can still retrieve the object. Strict object-level confidentiality requires a private bucket and customer-authorized signed-URL delivery.
+
 ## Vendor Portal
 
 The Smart Import flow calls the Edge Function with action `vendor_match`, which forwards to `POST /api/v1/matches`. Batch and CSV endpoints are also available through the proxy.
