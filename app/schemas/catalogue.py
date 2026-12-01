@@ -15,6 +15,10 @@ class ProductMatchRequest(BaseModel):
     weight: str | None = Field(default=None, max_length=80)
 
 
+class ProductMatchBatchRequest(BaseModel):
+    products: list[ProductMatchRequest] = Field(min_length=1, max_length=500)
+
+
 class ImageCandidateApproval(BaseModel):
     product_id: str = Field(min_length=1, max_length=100)
     is_primary: bool = False
