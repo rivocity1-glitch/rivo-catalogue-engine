@@ -9,25 +9,26 @@ from app.core.security import require_api_key
 from app.services.archive_import import list_archive_images
 from app.services.candidate_store import CandidateStore
 from app.services.image_processing import perceptually_similar, process_image
+from app.services.matching import rank_matches
+from app.services.supabase_catalogue import CatalogueNotConfigured, SupabaseCatalogue
 
 router = APIRouter(prefix="/api/v1/images", tags=["image candidates"], dependencies=[Depends(require_api_key)])
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
-ALLOWED_RIGHTS = {"unknown", "licensed", "permission_granted", "public_domain", "internal_asset"}
 
 
-@router.post("/candidates", status_code=201)
-async def create_image_candidate(
-    file: UploadFile = File(...),
-    source: str | None = Form(default=None),
-    source_url: str | None = Form(default=None),
-    rights_status: str = Form(default="unknown"),
-    rights_note: str | None = Form(default=None),
-    suggested_product_id: str | None = Form(default=None),
+async def _stage_image(
+    file: UploadFile,
+    source: str | None,
+    source_url: str | None,
+    rights_status: str,
+    rights_note: str | None,
+    suggested_product_id: str | None,
 ) -> dict:
     if file.content_type not in ALLOWED_CONTENT_TYPES:
         raise HTTPException(status_code=415, detail="Only JPEG, PNG, and WebP images are accepted.")
-    if rights_status not in ALLOWED_RIGHTS:
+    if rights_status not in {"unknown", "licensed", "permission_granted", "public_domain", "internal_asset"}:
         raise HTTPException(status_code=422, detail="Invalid image usage-rights status.")
+
     settings = get_settings()
     raw = await file.read(settings.max_image_upload_bytes + 1)
     if len(raw) > settings.max_image_upload_bytes:
@@ -65,10 +66,52 @@ async def create_image_candidate(
             "near_duplicate_id": near_duplicate["id"] if near_duplicate else None,
         },
     })
+    return {"candidate": candidate, "near_duplicate": near_duplicate, "duplicate": False}
+
+
+@router.post("/candidates", status_code=201)
+async def create_image_candidate(
+    file: UploadFile = File(...),
+    source: str | None = Form(default=None),
+    source_url: str | None = Form(default=None),
+    rights_status: str = Form(default="unknown"),
+    rights_note: str | None = Form(default=None),
+    suggested_product_id: str | None = Form(default=None),
+) -> dict:
+    result = await _stage_image(file, source, source_url, rights_status, rights_note, suggested_product_id)
+    if result.get("duplicate"):
+        return result
     return {
-        "candidate": candidate,
-        "near_duplicate": near_duplicate,
+        **result,
         "message": "Image staged for review; it has not been published to the shared catalogue.",
+    }
+
+
+@router.post("/candidates/batch", status_code=201)
+async def create_image_candidates_batch(
+    files: list[UploadFile] = File(...),
+    source: str | None = Form(default=None),
+    rights_status: str = Form(default="unknown"),
+    rights_note: str | None = Form(default=None),
+) -> dict:
+    if not files or len(files) > 100:
+        raise HTTPException(status_code=422, detail="Upload between 1 and 100 image files per batch.")
+    results = []
+    for file in files:
+        try:
+            results.append(await _stage_image(file, source, None, rights_status, rights_note, None))
+        except HTTPException as exc:
+            results.append({
+                "filename": file.filename,
+                "error": exc.detail,
+                "status_code": exc.status_code,
+            })
+    return {
+        "processed": len(results),
+        "created": sum(1 for item in results if item.get("candidate")),
+        "duplicates": sum(1 for item in results if item.get("duplicate")),
+        "failed": sum(1 for item in results if item.get("error")),
+        "results": results,
     }
 
 
@@ -91,6 +134,30 @@ def get_candidate_file(candidate_id: str):
     return FileResponse(path, media_type="image/webp", filename=f"{candidate_id}.webp")
 
 
+@router.post("/candidates/{candidate_id}/suggest-match")
+async def suggest_candidate_product_match(candidate_id: str) -> dict:
+    store = CandidateStore()
+    candidate = store.get(candidate_id)
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found.")
+    filename_stem = Path(candidate["original_filename"]).stem
+    query_name = filename_stem.replace("_", " ").replace("-", " ")
+    try:
+        catalogue = SupabaseCatalogue()
+        products = await catalogue.fetch_products(limit=10000)
+        aliases = await catalogue.fetch_aliases()
+        matches = rank_matches({"name": query_name}, products, aliases, 10)
+        return {
+            "candidate_id": candidate_id,
+            "filename_query": query_name,
+            "matches": matches,
+        }
+    except CatalogueNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
 @router.post("/archives/inspect")
 async def inspect_zip_archive(file: UploadFile = File(...)) -> dict:
     if not (file.filename or "").lower().endswith(".zip"):
@@ -106,7 +173,7 @@ async def inspect_zip_archive(file: UploadFile = File(...)) -> dict:
 
 
 @router.post("/candidates/{candidate_id}/review")
-def review_image_candidate(
+async def review_image_candidate(
     candidate_id: str,
     action: str = Form(...),
     rights_status: str | None = Form(default=None),
@@ -120,6 +187,14 @@ def review_image_candidate(
             raise HTTPException(status_code=422, detail="Verified usage rights are required.")
         if not product_id:
             raise HTTPException(status_code=422, detail="product_id is required before approval.")
+        try:
+            product = await SupabaseCatalogue().fetch_product_by_id(product_id)
+        except CatalogueNotConfigured as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        if not product:
+            raise HTTPException(status_code=404, detail="The selected master product does not exist.")
     store = CandidateStore()
     if not store.get(candidate_id):
         raise HTTPException(status_code=404, detail="Candidate not found.")
