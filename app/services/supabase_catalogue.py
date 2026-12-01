@@ -34,6 +34,10 @@ class SupabaseCatalogue:
         }
 
     @classmethod
+    def clear_cache(cls) -> None:
+        cls._cache.clear()
+
+    @classmethod
     def _cached(cls, key: str):
         entry = cls._cache.get(key)
         if entry and time.monotonic() - entry[0] < cls.CACHE_TTL_SECONDS:
