@@ -26,6 +26,11 @@ UNIT_TO_BASE = {
     "pack": ("pack", 1),
 }
 DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+SPELLING_ALIASES = {
+    "ashirvaad": "aashirvaad",
+    "ashirvad": "aashirvaad",
+    "aashirwad": "aashirvaad",
+}
 
 
 @dataclass(frozen=True)
@@ -69,7 +74,7 @@ def normalize_text(value: str | None) -> str:
         else:
             cleaned.append(" ")
     tokens = [UNIT_ALIASES.get(token, token) for token in "".join(cleaned).split()]
-    joined = " ".join(tokens).replace("aa", "a").replace("sh", "s").replace("v", "w")
+    joined = " ".join(SPELLING_ALIASES.get(token, token) for token in tokens)
     return re.sub(r"\s+", " ", joined).strip()
 
 
