@@ -22,13 +22,14 @@ The engine reads these fields only. It does not write catalogue rows or assume u
 
 ## Image lifecycle
 
-1. Authorized file upload.
-2. File type and size validation.
-3. EXIF orientation correction and square WebP processing.
-4. Exact and perceptual duplicate detection.
-5. Source and usage-rights metadata stored with the candidate.
-6. Admin review rejects or approves for controlled export.
-7. Supabase publication happens separately after the live bucket, metadata schema, and policies are verified.
+1. Images enter through an authorized file upload, a ZIP archive, or a user-supplied URL on an exact HTTPS host allowlist.
+2. Remote URL collection rejects redirects, non-HTTPS URLs, non-public DNS results, unsupported content types, and oversized responses.
+3. File type and size validation.
+4. EXIF orientation correction and square WebP processing.
+5. Exact and perceptual duplicate detection.
+6. Source and usage-rights metadata stored with the candidate.
+7. Admin review rejects or approves for controlled export.
+8. Supabase publication happens separately after the live bucket, metadata schema, and policies are verified.
 
 ## Security
 
