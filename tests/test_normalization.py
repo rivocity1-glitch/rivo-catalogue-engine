@@ -26,3 +26,8 @@ def test_long_form_pack_units_normalize_to_abbreviations():
     assert normalize_text("Rice 1 kilogram") == normalize_text("Rice 1kg")
     assert normalize_text("Sugar 500 grams") == normalize_text("Sugar 500g")
     assert normalize_text("Water 1 litre") == normalize_text("Water 1l")
+
+
+def test_equivalent_pack_names_normalize_identically():
+    assert normalize_text("Rice 1 kg") == normalize_text("Rice 1000 g")
+    assert normalize_text("Water 1 litre") == normalize_text("Water 1000 ml")
