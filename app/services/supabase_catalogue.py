@@ -1,3 +1,4 @@
+import re
 import time
 
 import httpx
@@ -101,6 +102,8 @@ class SupabaseCatalogue:
         return grouped
 
     async def fetch_product_by_id(self, product_id: str) -> dict | None:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", product_id):
+            raise ValueError("Master product ID contains unsupported characters.")
         params = {"select": self.PRODUCT_COLUMNS, "id": f"eq.{product_id}", "limit": "1"}
         rows = await self._get_page("universal_products", params, 0)
         return rows[0] if rows else None
