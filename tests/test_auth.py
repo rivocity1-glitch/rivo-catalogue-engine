@@ -4,7 +4,11 @@ import pytest
 from fastapi import HTTPException
 
 from app.core.config import get_settings
-from app.core.security import require_admin_api_key, require_customer_api_key, require_vendor_api_key
+from app.core.security import (
+    require_admin_api_key,
+    require_customer_api_key,
+    require_vendor_api_key,
+)
 
 
 def test_admin_key_is_required_for_admin_routes(monkeypatch):
