@@ -19,6 +19,12 @@ def _decision(matches: list[dict]) -> str:
     return match_decision(matches)
 
 
+@router.post("/cache/clear", dependencies=[Depends(require_admin_api_key)])
+def clear_catalogue_cache() -> dict:
+    SupabaseCatalogue.clear_cache()
+    return {"status": "cleared"}
+
+
 @router.get("/diagnostics", dependencies=[Depends(require_admin_api_key)])
 async def catalogue_diagnostics() -> dict:
     try:
