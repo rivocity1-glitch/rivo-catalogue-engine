@@ -1,4 +1,4 @@
-import re
+import re  # noqa: I001
 import unicodedata
 from dataclasses import dataclass
 
