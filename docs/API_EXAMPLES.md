@@ -2,24 +2,24 @@
 
 Start the service locally with the PowerShell run script. Interactive API docs are available at http://127.0.0.1:8000/docs.
 
-If RIVO_ENGINE_API_KEY is set in .env, send it as X-Rivo-Engine-Key. The examples use a placeholder.
+Send the matching role key as X-Rivo-Engine-Key: Admin for image collection/review and diagnostics, Vendor for CSV import and product matching, and Customer for catalogue search. The shared RIVO_ENGINE_API_KEY is a compatibility fallback.
 
 ## Check Supabase catalogue readiness
 
-    $headers = @{ "X-Rivo-Engine-Key" = "YOUR_ENGINE_KEY" }
+    $headers = @{ "X-Rivo-Engine-Key" = "YOUR_ADMIN_KEY" }
     Invoke-RestMethod -Method Get -Uri "http://127.0.0.1:8000/api/v1/diagnostics" -Headers $headers
 
 The diagnostics endpoint performs read-only checks against the three catalogue tables. It does not modify data.
 
 ## Normalize a product name
 
-    $headers = @{ "X-Rivo-Engine-Key" = "YOUR_ENGINE_KEY" }
+    $headers = @{ "X-Rivo-Engine-Key" = "YOUR_CUSTOMER_KEY" }
     $body = @{ name = "Tata Salt 1 kg" } | ConvertTo-Json
     Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/normalize" -Headers $headers -ContentType "application/json" -Body $body
 
 ## Match one product
 
-    $headers = @{ "X-Rivo-Engine-Key" = "YOUR_ENGINE_KEY" }
+    $headers = @{ "X-Rivo-Engine-Key" = "YOUR_VENDOR_KEY" }
     $body = @{
       name = "salt tata 1kg"
       brand = "Tata"
@@ -30,7 +30,7 @@ The diagnostics endpoint performs read-only checks against the three catalogue t
 
 ## Match a wholesaler CSV
 
-    curl.exe -X POST "http://127.0.0.1:8000/api/v1/imports/csv" -H "X-Rivo-Engine-Key: YOUR_ENGINE_KEY" -F "file=@C:\path\to\wholesaler.csv"
+    curl.exe -X POST "http://127.0.0.1:8000/api/v1/imports/csv" -H "X-Rivo-Engine-Key: YOUR_ADMIN_KEY" -F "file=@C:\path\to\wholesaler.csv"
 
 The endpoint parses up to 1,000 rows and suggests master-product matches. It does not create products or vendor inventory.
 
@@ -38,13 +38,13 @@ The endpoint parses up to 1,000 rows and suggests master-product matches. It doe
 
 First add the exact image host to IMAGE_SOURCE_ALLOWED_HOSTS in .env and restart the service.
 
-    curl.exe -X POST "http://127.0.0.1:8000/api/v1/images/collect-url" -H "X-Rivo-Engine-Key: YOUR_ENGINE_KEY" -F "url=https://images.example.com/product.webp" -F "source=approved manufacturer image host" -F "rights_status=unknown"
+    curl.exe -X POST "http://127.0.0.1:8000/api/v1/images/collect-url" -H "X-Rivo-Engine-Key: YOUR_ADMIN_KEY" -F "url=https://images.example.com/product.webp" -F "source=approved manufacturer image host" -F "rights_status=unknown"
 
 Only user-supplied HTTPS image URLs from allowlisted hosts are fetched. Redirects are rejected. The candidate remains pending until usage rights are verified and an Admin reviews it.
 
 ## Collect a batch of approved image URLs
 
-    $headers = @{ "X-Rivo-Engine-Key" = "YOUR_ENGINE_KEY" }
+    $headers = @{ "X-Rivo-Engine-Key" = "YOUR_ADMIN_KEY" }
     $body = @{
       source = "authorized manufacturer image feed"
       rights_status = "unknown"
@@ -59,11 +59,11 @@ All hosts must be exact entries in IMAGE_SOURCE_ALLOWED_HOSTS. The collector rej
 
 ## Upload a single image candidate
 
-    curl.exe -X POST "http://127.0.0.1:8000/api/v1/images/candidates" -H "X-Rivo-Engine-Key: YOUR_ENGINE_KEY" -F "file=@C:\path\to\product.png" -F "source=manufacturer catalogue" -F "rights_status=unknown"
+    curl.exe -X POST "http://127.0.0.1:8000/api/v1/images/candidates" -H "X-Rivo-Engine-Key: YOUR_ADMIN_KEY" -F "file=@C:\path\to\product.png" -F "source=manufacturer catalogue" -F "rights_status=unknown"
 
 ## Import a ZIP image archive
 
-    curl.exe -X POST "http://127.0.0.1:8000/api/v1/images/archives/import" -H "X-Rivo-Engine-Key: YOUR_ENGINE_KEY" -F "file=@C:\path\to\product-images.zip" -F "rights_status=unknown"
+    curl.exe -X POST "http://127.0.0.1:8000/api/v1/images/archives/import" -H "X-Rivo-Engine-Key: YOUR_ADMIN_KEY" -F "file=@C:\path\to\product-images.zip" -F "rights_status=unknown"
 
 A ZIP import processes up to 100 images. For a 7z archive, extract it with 7-Zip and create a ZIP or upload the extracted images in batches of up to 100.
 
