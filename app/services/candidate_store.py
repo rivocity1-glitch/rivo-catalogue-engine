@@ -1,6 +1,6 @@
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.core.config import get_settings
@@ -60,7 +60,7 @@ class CandidateStore:
                 candidate["sha256"], candidate["perceptual_hash"], candidate["width"],
                 candidate["height"], candidate.get("source"), candidate.get("source_url"),
                 candidate.get("rights_status", "unknown"), candidate.get("rights_note"),
-                candidate.get("suggested_product_id"), datetime.now(timezone.utc).isoformat(),
+                candidate.get("suggested_product_id"), datetime.now(UTC).isoformat(),
                 json.dumps(candidate.get("metadata", {})),
             ))
         return self.get(candidate["id"])
