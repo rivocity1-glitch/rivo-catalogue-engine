@@ -47,7 +47,7 @@ cloudflared tunnel login
 cloudflared tunnel create rivo-catalogue-engine
 ```
 
-Create a tunnel configuration file at:
+Replace `catalogue-engine.example.com` everywhere below with a subdomain of the actual domain managed in your Cloudflare account. Create a tunnel configuration file at:
 
 `%USERPROFILE%\.cloudflared\config.yml`
 
@@ -58,7 +58,7 @@ tunnel: YOUR_TUNNEL_UUID
 credentials-file: C:\Users\YOUR_WINDOWS_USER\.cloudflared\YOUR_TUNNEL_UUID.json
 
 ingress:
-  - hostname: catalogue-engine.rivo.city
+  - hostname: catalogue-engine.example.com
     service: http://127.0.0.1:8000
   - service: http_status:404
 ```
@@ -66,7 +66,7 @@ ingress:
 Create the DNS route:
 
 ```powershell
-cloudflared tunnel route dns rivo-catalogue-engine catalogue-engine.rivo.city
+cloudflared tunnel route dns rivo-catalogue-engine catalogue-engine.example.com
 ```
 
 Run the tunnel:
@@ -75,7 +75,7 @@ Run the tunnel:
 cloudflared tunnel run rivo-catalogue-engine
 ```
 
-Verify that `https://catalogue-engine.rivo.city/health` responds before configuring the Edge Function. Do not expose the Engine's `/docs` or `/admin` routes publicly without the Admin API key; all protected API routes require their role-specific Engine key.
+Verify that `https://catalogue-engine.example.com/health` responds before configuring the Edge Function. Do not expose the Engine's `/docs` or `/admin` routes publicly without the Admin API key; all protected API routes require their role-specific Engine key.
 
 For unattended production use, configure both the Engine and cloudflared as Windows services and verify they restart after a reboot. The tunnel does not keep the PC awake or online.
 
@@ -83,7 +83,7 @@ For unattended production use, configure both the Engine and cloudflared as Wind
 
 In the Supabase project used by Rivo, set these Edge Function secrets:
 
-- `RIVO_CATALOGUE_ENGINE_URL=https://catalogue-engine.rivo.city`
+- `RIVO_CATALOGUE_ENGINE_URL=https://catalogue-engine.example.com`
 - `RIVO_ENGINE_ADMIN_KEY` = same value as the Engine's Admin key
 - `RIVO_ENGINE_VENDOR_KEY` = same value as the Engine's Vendor key
 - `RIVO_ENGINE_CUSTOMER_KEY` = same value as the Engine's Customer key
