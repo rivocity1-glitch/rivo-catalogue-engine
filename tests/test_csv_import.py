@@ -21,3 +21,9 @@ def test_supports_semicolon_delimited_csv():
 def test_requires_product_name_header():
     with pytest.raises(ValueError):
         parse_product_csv(b"brand,barcode\nTata,123\n")
+
+
+def test_rejects_csv_above_row_limit():
+    raw = b"name\n" + b"Product\n" * 3
+    with pytest.raises(ValueError):
+        parse_product_csv(raw, max_rows=2)
