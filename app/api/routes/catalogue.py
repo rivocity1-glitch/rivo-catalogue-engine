@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.core.security import require_api_key
+from app.core.security import require_admin_api_key, require_api_key
 from app.schemas.catalogue import ProductMatchBatchRequest, ProductMatchRequest, ProductSearchRequest
 from app.services.matching import match_decision, rank_matches
 from app.services.supabase_catalogue import CatalogueNotConfigured, SupabaseCatalogue
@@ -19,7 +19,7 @@ def _decision(matches: list[dict]) -> str:
     return match_decision(matches)
 
 
-@router.get("/diagnostics")
+@router.get("/diagnostics", dependencies=[Depends(require_admin_api_key)])
 async def catalogue_diagnostics() -> dict:
     try:
         checks = await SupabaseCatalogue().diagnose_schema()
