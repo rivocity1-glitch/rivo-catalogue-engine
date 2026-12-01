@@ -38,6 +38,7 @@ button:disabled{opacity:.5;cursor:not-allowed}.muted{color:var(--muted)}.status{
 <button id="saveKey" class="primary">Connect</button>
 <select id="statusFilter" aria-label="Candidate status"><option value="pending">Pending</option><option value="approved_for_export">Approved for export</option><option value="rejected">Rejected</option><option value="">All candidates</option></select>
 <button id="refresh">Refresh queue</button>
+<button id="exportBundle" class="primary">Download approved bundle</button>
 <span class="muted" id="count"></span>
 </section>
 <div id="status" class="status" role="status"></div>
@@ -68,6 +69,17 @@ async function load(){
   setStatus("Queue loaded.");
  }catch(e){setStatus(e.message);$("candidates").append(node("div","empty","Could not load candidates."))}
 }
+async function exportBundle(){
+ if(!key){setStatus("Enter the Admin key.");return}
+ setStatus("Preparing approved image bundle…");
+ try{
+  const response=await fetch("/api/v1/images/export",{headers:{"X-Rivo-Engine-Key":key}});
+  if(!response.ok){let detail="Export failed (HTTP "+response.status+")";try{const body=await response.json();detail=body.detail||detail}catch{}throw new Error(detail)}
+  const blob=await response.blob();const url=URL.createObjectURL(blob);const link=document.createElement("a");
+  link.href=url;link.download="rivo-approved-master-images.zip";document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+  setStatus("Approved image bundle downloaded.");
+ }catch(e){setStatus(e.message)}
+}
 async function renderCandidate(item){
  const card=node("article","card");const image=node("img","preview");image.alt=item.original_filename;image.loading="lazy";const imageUrl="/api/v1/images/candidates/"+encodeURIComponent(item.id)+"/file";
  // Fetch with the Admin header; never put the API key in a URL or browser history.
@@ -94,7 +106,7 @@ async function review(id,action,values){
  try{await api("/api/v1/images/candidates/"+encodeURIComponent(id)+"/review",{method:"POST",body:form});setStatus(action==="reject"?"Candidate rejected.":"Candidate approved for controlled export.");await load()}catch(e){setStatus(e.message)}
 }
 $("saveKey").addEventListener("click",()=>{key=$("apiKey").value.trim();if(key)sessionStorage.setItem("rivo-admin-key",key);else sessionStorage.removeItem("rivo-admin-key");load()});
-$("refresh").addEventListener("click",load);$("statusFilter").addEventListener("change",load);
+$("refresh").addEventListener("click",load);$("exportBundle").addEventListener("click",exportBundle);$("statusFilter").addEventListener("change",load);
 if(key)load();
 </script>
 </body>
