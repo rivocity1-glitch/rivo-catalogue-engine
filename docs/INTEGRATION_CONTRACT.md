@@ -1,79 +1,78 @@
 # Rivo Application Integration Contract
 
-This document defines how the existing Rivo applications should consume the engine. It is an API contract, not an implementation of changes in the application repositories.
+This document records the current integration design and implementation boundaries for the standalone Catalogue Engine.
 
 ## Credential scopes
 
-| Caller | Credential | Allowed operations |
+| Caller | Engine credential | Allowed operations |
 |---|---|---|
-| Rivo Admin backend | RIVO_ENGINE_ADMIN_KEY | All roles, image collection/review, diagnostics, cache refresh |
+| Rivo Admin backend | RIVO_ENGINE_ADMIN_KEY | Image collection/review, candidate files, publication state, diagnostics, cache refresh |
 | Vendor backend | RIVO_ENGINE_VENDOR_KEY | Product matching, batch matching, wholesaler CSV analysis |
 | Customer backend | RIVO_ENGINE_CUSTOMER_KEY | Approved master-catalogue search |
-| Legacy/shared backend | RIVO_ENGINE_API_KEY | Compatibility access to all roles; avoid when separate keys are configured |
+| Legacy/shared backend | RIVO_ENGINE_API_KEY | Compatibility access; avoid when separate role keys are configured |
 
-Never place these keys in a browser bundle or mobile application. Browser/mobile clients should call a trusted backend or Supabase Edge Function, which then calls this service.
+Engine keys and the Supabase service-role key must never be placed in a browser bundle or mobile app. Rivo clients call the `catalogue-engine-proxy` Supabase Edge Function, which authenticates the Supabase session, verifies the caller in the `vendors`, `customers`, or `admin_users` table, and adds the Engine key server-side.
 
 ## Vendor Portal
 
-Use:
-- POST /api/v1/matches for one vendor/import product.
-- POST /api/v1/matches/batch for up to 500 rows.
-- POST /api/v1/imports/csv for a wholesaler CSV.
+The Smart Import flow calls the Edge Function with action `vendor_match`, which forwards to `POST /api/v1/matches`. Batch and CSV endpoints are also available through the proxy.
 
-The engine returns a master product ID, match confidence, match type, reasons, and a decision:
-- auto_link_candidate: exact barcode/SKU/name/alias match with sufficient confidence and no known brand/pack conflict.
-- admin_review: possible match requiring human confirmation.
-- no_confident_match (CSV response label: new_product_candidate): no sufficiently strong match.
+The Engine returns a master product ID, confidence, match type, reasons, and a decision:
+- `auto_link_candidate`: exact barcode, SKU (when present in source data), normalized name, or alias match with no known brand/pack conflict.
+- `admin_review`: a possible match requiring human confirmation.
+- `no_confident_match`: no sufficiently strong match.
 
-The engine does not create vendor inventory, change stock, set vendor prices, or write product rows.
+The Vendor Portal currently retains its existing database resolver as a temporary fallback if the Engine proxy is unavailable. A low-confidence Engine result is not auto-linked.
 
-Matching responses intentionally omit master image URLs and storage paths. Vendor listings must retain their own vendor image behavior and link to the master product by ID only.
+The Engine does not create vendor inventory, change stock, set vendor prices, or write product rows. Matching responses intentionally omit master image URLs and storage paths. Vendor listings retain their own uploaded image behavior and link to the master product by ID only.
+
+The manual Add/Edit Product flow continues to call the existing master-linking RPC, but it no longer copies a shared master image URL into `products.image_url`. Smart Import no longer runs a post-import step that copies shared master image URLs into vendor listings.
 
 ## Customer App
 
-Use POST /api/v1/search with the Customer key. The engine returns approved master-product identities and match confidence.
+The Customer key is reserved for `POST /api/v1/search`. Customer-facing master-image rendering is not yet integrated. The current search response intentionally omits image URLs.
 
-The current response intentionally does not include image URLs. Customer image delivery must use a separate authorized signed-URL or image-proxy flow after the live Storage bucket and policies are confirmed. Do not copy private master-image paths into vendor product rows.
+The Customer App must resolve the master image through the approved master-product relationship, not through a vendor listing's image field. The final image-delivery method still needs live Storage/RLS verification; do not expose a service-role key or copy private master-image paths into vendor product rows.
 
 ## Rivo Admin
 
-Use the Admin key for:
-- GET /api/v1/diagnostics
-- POST /api/v1/cache/clear
-- POST /api/v1/images/collect-url and /collect-urls
-- POST /api/v1/images/candidates and /candidates/batch
-- POST /api/v1/images/archives/inspect and /archives/import
-- GET /api/v1/images/candidates
-- POST /api/v1/images/candidates/{id}/suggest-match
-- POST /api/v1/images/candidates/{id}/review
+The Admin app now includes an **Image Acquisition Queue** tab under Catalogue Management. It uses the authenticated Supabase Edge Function proxy for:
+- Listing staged candidates and loading image previews.
+- Suggesting master-product matches from candidate filenames.
+- Recording usage-rights status and evidence.
+- Approving or rejecting candidates.
+- Marking candidates published after the Supabase write.
+- Downloading an approved ZIP bundle when needed.
 
-An image can be approved for controlled export only when its master product exists, the image file exists, the source is recorded, a permitted rights status is selected, and a rights evidence note is supplied.
+The Admin publishing flow uses the authenticated Admin session to upload the approved WebP to the existing `product-images` Storage bucket, insert or update `universal_product_images`, and update the selected `universal_products` record. It then calls the Engine review endpoint with `action=mark_published`.
 
-Candidate approval first records verified usage rights and the selected master product in the local queue. The Rivo Admin Catalogue Management page then uploads the approved WebP to the existing `product-images` Storage bucket, inserts or updates `universal_product_images`, and updates the master product's primary image fields. It finally calls the review endpoint with `action=mark_published` so the queue records the completed publication.
+An image cannot be approved unless its master product exists, its image file exists, its source is recorded, a permitted rights status is selected, and a rights evidence note is supplied.
+
+The Engine also includes a standalone local review console at `/admin`. For normal Rivo app usage, use the Admin app's proxy-backed Catalogue Management page rather than exposing Engine API keys in the browser.
 
 ## Data ownership
 
 - Supabase remains the single source of truth for approved master products and aliases.
-- The engine's SQLite database is only a temporary local image-candidate queue.
-- Vendor inventory and vendor-owned images remain in the Vendor Portal's existing tables/storage.
-- Do not create a second permanent product catalogue inside this service.
+- The Engine's SQLite database is a temporary image-candidate staging queue, not a second product catalogue.
+- Vendor inventory and vendor-owned images remain in the Vendor Portal's existing tables and Storage paths.
+- Master image publication is performed by the authenticated Admin app using the existing Storage bucket and master-image metadata tables.
 
 ## Expected HTTP behavior
 
 - 200: request completed.
 - 201: image candidate created or imported.
-- 401: key missing or invalid.
+- 401: Engine key missing or invalid.
+- 403: Supabase caller does not have the required application role.
 - 413: upload exceeds a configured size limit.
 - 415: unsupported file type.
-- 422: invalid input, URL policy, or image content.
+- 422: invalid input, URL policy, image content, or missing rights evidence.
 - 502: upstream Supabase or remote image-source failure.
 - 503: required configuration or role key is missing.
 
-## Integration prerequisites still outstanding
+## Remaining integration prerequisites
 
-1. Verify live Supabase table definitions and RLS policies.
-2. Confirm/create the private master-image bucket and its policies.
-3. Implement Supabase image publication and signed URL generation.
-4. Deploy the engine to a persistent runtime and configure secrets.
-5. Add trusted backend/Edge Function proxies in the relevant Rivo applications.
-6. Run end-to-end tests across Admin, Vendor Portal, Customer App, and Supabase.
+1. Verify the live Supabase table definitions, Storage bucket visibility, and RLS policies against the existing app code.
+2. Deploy the Engine to a persistent runtime and configure its role keys.
+3. Set the Supabase Edge Function secrets and deploy `catalogue-engine-proxy`.
+4. Integrate Customer App master-image rendering and its authorized image-delivery path.
+5. Run end-to-end tests across Admin, Vendor Portal, Customer App, and Supabase.
