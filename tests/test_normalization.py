@@ -31,3 +31,11 @@ def test_long_form_pack_units_normalize_to_abbreviations():
 def test_equivalent_pack_names_normalize_identically():
     assert normalize_text("Rice 1 kg") == normalize_text("Rice 1000 g")
     assert normalize_text("Water 1 litre") == normalize_text("Water 1000 ml")
+
+
+def test_preserves_marathi_product_names_and_pack_units():
+    marathi_kilo = normalize_product_name("मीठ १ किलो")
+    marathi_grams = normalize_product_name("मीठ १००० ग्रॅम")
+    assert marathi_kilo.normalized == marathi_grams.normalized
+    assert marathi_kilo.pack_value == marathi_grams.pack_value == 1000
+    assert marathi_kilo.pack_unit == marathi_grams.pack_unit == "g"
