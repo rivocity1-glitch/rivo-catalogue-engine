@@ -11,5 +11,12 @@ def test_pack_size_is_extracted():
     assert result.pack_unit == "ml"
 
 
+def test_equivalent_mass_units_are_canonicalized():
+    kg = normalize_product_name("Rice 1 kg")
+    grams = normalize_product_name("Rice 1000 g")
+    assert kg.pack_value == grams.pack_value == 1000
+    assert kg.pack_unit == grams.pack_unit == "g"
+
+
 def test_common_name_variants_are_normalized():
     assert normalize_text("Aashirvaad Atta") == normalize_text("Ashirvad Atta")
