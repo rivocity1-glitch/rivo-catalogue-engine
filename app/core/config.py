@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,7 +10,7 @@ class Settings(BaseSettings):
     app_host: str = "127.0.0.1"
     app_port: int = 8000
     log_level: str = "INFO"
-    api_key: str | None = None
+    api_key: str | None = Field(default=None, validation_alias="RIVO_ENGINE_API_KEY")
 
     # Credentials stay server-side. Never expose the service-role key to clients.
     supabase_url: str | None = None
@@ -25,6 +26,7 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
+        populate_by_name=True,
     )
 
 
