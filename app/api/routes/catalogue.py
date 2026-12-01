@@ -5,7 +5,7 @@ from app.schemas.catalogue import ProductMatchBatchRequest, ProductMatchRequest,
 from app.services.matching import match_decision, rank_matches
 from app.services.supabase_catalogue import CatalogueNotConfigured, SupabaseCatalogue
 
-router = APIRouter(prefix="/api/v1", tags=["catalogue"], dependencies=[Depends(require_api_key)])
+router = APIRouter(prefix="/api/v1", tags=["catalogue"])
 
 
 async def _load_catalogue():
