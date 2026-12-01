@@ -148,7 +148,8 @@ class SupabaseCatalogue:
                 bucket_info = response.json()
                 is_public = bool(bucket_info.get("public"))
                 results["storage_bucket"] = {
-                    "ok": True,
+                    "ok": is_public,
+                    "exists": True,
                     "bucket": bucket,
                     "public": is_public,
                     "security_note": (
