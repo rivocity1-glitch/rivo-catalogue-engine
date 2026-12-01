@@ -69,9 +69,9 @@ async function load(){
  }catch(e){setStatus(e.message);$("candidates").append(node("div","empty","Could not load candidates."))}
 }
 async function renderCandidate(item){
- const card=node("article","card");const image=node("img","preview");image.alt=item.original_filename;image.loading="lazy";image.src="/api/v1/images/candidates/"+encodeURIComponent(item.id)+"/file?key="+encodeURIComponent(key);
- // The protected image endpoint is loaded with the API key through a same-origin fetch and blob URL.
- try{const response=await fetch(image.src,{headers:{"X-Rivo-Engine-Key":key}});if(response.ok){const blob=await response.blob();image.src=URL.createObjectURL(blob)}else image.alt="Image preview unavailable"}catch{image.alt="Image preview unavailable"}
+ const card=node("article","card");const image=node("img","preview");image.alt=item.original_filename;image.loading="lazy";const imageUrl="/api/v1/images/candidates/"+encodeURIComponent(item.id)+"/file";
+ // Fetch with the Admin header; never put the API key in a URL or browser history.
+ try{const response=await fetch(imageUrl,{headers:{"X-Rivo-Engine-Key":key}});if(response.ok){const blob=await response.blob();image.src=URL.createObjectURL(blob)}else image.alt="Image preview unavailable"}catch{image.alt="Image preview unavailable"}
  card.append(image,node("h3","",item.original_filename),node("div","meta","Status: "+item.status+" · Rights: "+item.rights_status),node("div","meta","Source: "+(item.source||item.source_url||"Not recorded")),node("div","meta","SHA-256: "+item.sha256));
  const actionRow=node("div","row");const suggest=node("button","","Suggest product matches");suggest.addEventListener("click",async()=>{suggest.disabled=true;try{const data=await api("/api/v1/images/candidates/"+encodeURIComponent(item.id)+"/suggest-match",{method:"POST"});showMatches(card,item,data.matches||[])}catch(e){setStatus(e.message)}finally{suggest.disabled=false}});actionRow.append(suggest);card.append(actionRow);
  const matches=node("div","matches");matches.dataset.matches="";card.append(matches);
