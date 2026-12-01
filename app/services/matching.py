@@ -13,7 +13,6 @@ class MatchCandidate:
     confidence: int
     match_type: str
     reasons: list[str]
-    image_url: str | None = None
 
 
 def _candidate_score(query: dict, product: dict, aliases: list[str]) -> MatchCandidate | None:
@@ -74,7 +73,6 @@ def _candidate_score(query: dict, product: dict, aliases: list[str]) -> MatchCan
         confidence=max(0, min(100, int(score))),
         match_type=match_type,
         reasons=reasons,
-        image_url=product.get("image_url"),
     )
 
 
