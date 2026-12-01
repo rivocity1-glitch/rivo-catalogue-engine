@@ -22,7 +22,7 @@ Standalone Python service for RivoCity catalogue search, product normalization, 
 - Writing approved images or aliases to Supabase.
 - Supabase Storage bucket creation or policy changes.
 - Automatic website crawling. URL collection only downloads user-supplied image URLs from explicitly allowlisted hosts.
-- In-service 7z extraction (extract with 7-Zip first).
+- In-service 7z extraction (extract with 7-Zip first, then use the included PowerShell script to create ZIP batches).
 - Admin/Vendor/Customer application integration.
 - Production deployment and end-to-end verification.
 
@@ -34,6 +34,10 @@ Requires Python 3.11+. From the repository root, run:
 
     .\scripts\setup.ps1
     .\scripts\run.ps1
+
+To package an extracted image folder into ZIP batches of 100:
+
+    .\scripts\package_images.ps1 -SourceFolder "D:\\Everest\\Extracted" -OutputFolder ".\\data\\import\\image-batches"
 
 To run tests and lint locally:
 
