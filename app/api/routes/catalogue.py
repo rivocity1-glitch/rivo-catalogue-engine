@@ -12,12 +12,17 @@ router = APIRouter(prefix="/api/v1", tags=["catalogue"], dependencies=[Depends(r
 async def search_products(payload: ProductSearchRequest) -> dict:
     try:
         catalogue = SupabaseCatalogue()
-        products = await catalogue.fetch_products(payload.query, limit=max(payload.limit * 5, 100))
+        products = await catalogue.fetch_products(limit=10000)
         aliases = await catalogue.fetch_aliases()
         matches = rank_matches({"name": payload.query}, products, aliases, payload.limit)
         if not payload.include_fuzzy:
             matches = [match for match in matches if match["match_type"] != "fuzzy"]
-        return {"query": payload.query, "count": len(matches), "results": matches}
+        return {
+            "query": payload.query,
+            "count": len(matches),
+            "catalogue_scanned": len(products),
+            "results": matches,
+        }
     except CatalogueNotConfigured as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -28,12 +33,13 @@ async def search_products(payload: ProductSearchRequest) -> dict:
 async def match_product(payload: ProductMatchRequest) -> dict:
     try:
         catalogue = SupabaseCatalogue()
-        products = await catalogue.fetch_products(payload.name, limit=250)
+        products = await catalogue.fetch_products(limit=10000)
         aliases = await catalogue.fetch_aliases()
         matches = rank_matches(payload.model_dump(), products, aliases, 10)
         best = matches[0] if matches else None
         return {
             "input": payload.model_dump(),
+            "catalogue_scanned": len(products),
             "best_match": best,
             "matches": matches,
             "decision": (
