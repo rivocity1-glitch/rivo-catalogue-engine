@@ -58,6 +58,7 @@ Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server's `.env` to ena
 | GET | `/health` | Process health |
 | POST | `/api/v1/normalize` | Normalize product name and extract pack size |
 | GET | `/api/v1/diagnostics` | Read-only check of required Supabase catalogue tables |
+| POST | `/api/v1/cache/clear` | Admin-only refresh of the in-memory catalogue cache |
 | POST | `/api/v1/search` | Search/rank approved Supabase catalogue products |
 | POST | `/api/v1/matches` | Match one imported/vendor product against the master catalogue |
 | POST | `/api/v1/matches/batch` | Match up to 500 imported products in one request |
