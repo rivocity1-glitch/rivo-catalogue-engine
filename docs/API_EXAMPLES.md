@@ -1,0 +1,50 @@
+# API Examples
+
+Start the service locally with the PowerShell run script. Interactive API docs are available at http://127.0.0.1:8000/docs.
+
+If RIVO_ENGINE_API_KEY is set in .env, send it as X-Rivo-Engine-Key. The examples use a placeholder.
+
+## Normalize a product name
+
+    $headers = @{ "X-Rivo-Engine-Key" = "YOUR_ENGINE_KEY" }
+    $body = @{ name = "Tata Salt 1 kg" } | ConvertTo-Json
+    Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/normalize" -Headers $headers -ContentType "application/json" -Body $body
+
+## Match one product
+
+    $headers = @{ "X-Rivo-Engine-Key" = "YOUR_ENGINE_KEY" }
+    $body = @{
+      name = "salt tata 1kg"
+      brand = "Tata"
+      barcode = "8901234567890"
+      weight = "1 kg"
+    } | ConvertTo-Json
+    Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/matches" -Headers $headers -ContentType "application/json" -Body $body
+
+## Match a wholesaler CSV
+
+    curl.exe -X POST "http://127.0.0.1:8000/api/v1/imports/csv" -H "X-Rivo-Engine-Key: YOUR_ENGINE_KEY" -F "file=@C:\path\to\wholesaler.csv"
+
+The endpoint parses up to 1,000 rows and suggests master-product matches. It does not create products or vendor inventory.
+
+## Upload a single image candidate
+
+    curl.exe -X POST "http://127.0.0.1:8000/api/v1/images/candidates" -H "X-Rivo-Engine-Key: YOUR_ENGINE_KEY" -F "file=@C:\path\to\product.png" -F "source=manufacturer catalogue" -F "rights_status=unknown"
+
+## Import a ZIP image archive
+
+    curl.exe -X POST "http://127.0.0.1:8000/api/v1/images/archives/import" -H "X-Rivo-Engine-Key: YOUR_ENGINE_KEY" -F "file=@C:\path\to\product-images.zip" -F "rights_status=unknown"
+
+A ZIP import processes up to 100 images. For a 7z archive, extract it with 7-Zip and create a ZIP or upload the extracted images in batches of up to 100.
+
+## List staged image candidates
+
+    Invoke-RestMethod -Method Get -Uri "http://127.0.0.1:8000/api/v1/images/candidates?limit=100" -Headers $headers
+
+## Image review
+
+A candidate can be approved for controlled export only when:
+- Its master product ID exists in Supabase.
+- Usage rights are marked as licensed, permission granted, public domain, or an internal asset.
+
+This approval currently updates only the local staging queue. It does not publish to Supabase.
