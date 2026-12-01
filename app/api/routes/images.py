@@ -14,6 +14,7 @@ from app.services.archive_import import list_archive_images
 from app.services.candidate_store import CandidateStore
 from app.services.image_processing import perceptually_similar, process_image
 from app.services.matching import rank_matches
+from app.services.safe_download import download_authorized_image
 from app.services.supabase_catalogue import CatalogueNotConfigured, SupabaseCatalogue
 
 router = APIRouter(prefix="/api/v1/images", tags=["image candidates"], dependencies=[Depends(require_api_key)])
@@ -71,6 +72,56 @@ async def _stage_image(
         },
     })
     return {"candidate": candidate, "near_duplicate": near_duplicate, "duplicate": False}
+
+
+@router.post("/collect-url", status_code=201)
+async def collect_image_from_url(
+    url: str = Form(...),
+    source: str | None = Form(default=None),
+    rights_status: str = Form(default="unknown"),
+    rights_note: str | None = Form(default=None),
+    suggested_product_id: str | None = Form(default=None),
+) -> dict:
+    settings = get_settings()
+    allowed_hosts = {
+        host.strip().casefold()
+        for host in settings.image_source_allowed_hosts.split(",")
+        if host.strip()
+    }
+    if not allowed_hosts:
+        raise HTTPException(
+            status_code=503,
+            detail="No image source hosts are configured. Set IMAGE_SOURCE_ALLOWED_HOSTS first.",
+        )
+    try:
+        raw, content_type, filename = await download_authorized_image(
+            url=url,
+            allowed_hosts=allowed_hosts,
+            max_bytes=settings.max_image_upload_bytes,
+            timeout_seconds=settings.image_source_timeout_seconds,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Image source download failed: {exc}") from exc
+
+    upload = UploadFile(
+        file=io.BytesIO(raw),
+        filename=filename,
+        headers=Headers({"content-type": content_type}),
+    )
+    result = await _stage_image(
+        upload,
+        source=source or "approved-url-source",
+        source_url=url,
+        rights_status=rights_status,
+        rights_note=rights_note,
+        suggested_product_id=suggested_product_id,
+    )
+    return {
+        **result,
+        "message": "Downloaded image staged for review; it has not been published to the shared catalogue.",
+    }
 
 
 @router.post("/candidates", status_code=201)
