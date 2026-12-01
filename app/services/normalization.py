@@ -27,7 +27,11 @@ def normalize_text(value: str | None) -> str:
         return ""
     value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
     value = value.casefold().replace("&", " and ")
-    value = re.sub(r"(?<=\d)\s+(?=(kg|kgs|kilograms?|g|gm|ml|l|ltr|pcs|pack)\b)", "", value)
+    value = re.sub(r"(\d+(?:\.\d+)?)\s*(kilograms?|kgs?|kilo)\b", r"\1kg", value)
+    value = re.sub(r"(\d+(?:\.\d+)?)\s*(grams?|gms?|gm)\b", r"\1g", value)
+    value = re.sub(r"(\d+(?:\.\d+)?)\s*(millilit(?:re|er)s?)\b", r"\1ml", value)
+    value = re.sub(r"(\d+(?:\.\d+)?)\s*(lit(?:re|er)s?|ltr)\b", r"\1l", value)
+    value = re.sub(r"(\d+(?:\.\d+)?)\s*(pieces?|pcs?)\b", r"\1pcs", value)
     value = re.sub(r"[^a-z0-9.]+", " ", value)
     tokens = [UNIT_ALIASES.get(token, token) for token in value.split()]
     joined = " ".join(tokens).replace("aa", "a").replace("sh", "s").replace("v", "w")
