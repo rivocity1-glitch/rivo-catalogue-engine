@@ -9,10 +9,16 @@ from app.core.config import get_settings
 def _authorize(provided_key: str | None, allowed_keys: Iterable[str | None]) -> None:
     settings = get_settings()
     configured = [key for key in allowed_keys if key]
-    if not configured and settings.app_env.lower() != "production":
+    any_configured = any([
+        settings.api_key,
+        settings.admin_api_key,
+        settings.vendor_api_key,
+        settings.customer_api_key,
+    ])
+    if not any_configured and settings.app_env.lower() != "production":
         return
     if not configured:
-        raise HTTPException(status_code=503, detail="Required service API key is not configured.")
+        raise HTTPException(status_code=503, detail="Required role-specific service API key is not configured.")
     if not provided_key or not any(secrets.compare_digest(provided_key, key) for key in configured):
         raise HTTPException(status_code=401, detail="Invalid or missing service API key.")
 
