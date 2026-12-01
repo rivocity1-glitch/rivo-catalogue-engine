@@ -19,6 +19,22 @@ def _decision(matches: list[dict]) -> str:
     return match_decision(matches)
 
 
+@router.get("/diagnostics")
+async def catalogue_diagnostics() -> dict:
+    try:
+        checks = await SupabaseCatalogue().diagnose_schema()
+        all_ok = all(check["ok"] for check in checks.values())
+        return {
+            "status": "ready" if all_ok else "schema_check_failed",
+            "checks": checks,
+            "read_only": True,
+        }
+    except CatalogueNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
 @router.post("/search")
 async def search_products(payload: ProductSearchRequest) -> dict:
     try:
