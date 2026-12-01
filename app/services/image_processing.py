@@ -55,7 +55,7 @@ def process_image(raw: bytes, max_bytes: int = 12 * 1024 * 1024, size: int = 100
                 width=size,
                 height=size,
             )
-    except (UnidentifiedImageError, OSError) as exc:
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise ValueError("The uploaded file is not a valid supported image.") from exc
 
 
