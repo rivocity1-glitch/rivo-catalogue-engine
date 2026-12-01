@@ -16,7 +16,8 @@ dist/
 build/
 *.egg-info/
 
-# Local datasets and image processing output
+# Runtime database, imported datasets, and generated images
+data/runtime/
 data/import/*
 data/staging/*
 data/processed/*
