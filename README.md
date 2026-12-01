@@ -12,6 +12,7 @@ Standalone Python service for RivoCity catalogue search, product normalization, 
 - Local SQLite staging queue for image candidates (temporary workflow data only).
 - Candidate review metadata, image retrieval, and filename-based product suggestions.
 - ZIP archive inspection and ingestion (up to 100 images per archive).
+- Image URL collection from explicitly allowlisted HTTPS hosts, with redirect blocking and public-IP checks.
 - CSV wholesaler import parsing and bulk matching, including exact image-filename association to staged candidates.
 - API-key protection for non-health API routes.
 - GitHub Actions CI for tests and linting.
@@ -20,7 +21,7 @@ Standalone Python service for RivoCity catalogue search, product normalization, 
 
 - Writing approved images or aliases to Supabase.
 - Supabase Storage bucket creation or policy changes.
-- Automatic crawling/downloading from brand websites.
+- Automatic website crawling. URL collection only downloads user-supplied image URLs from explicitly allowlisted hosts.
 - In-service 7z extraction (extract with 7-Zip first).
 - Admin/Vendor/Customer application integration.
 - Production deployment and end-to-end verification.
@@ -44,7 +45,7 @@ API docs: http://127.0.0.1:8000/docs
 
 ## Configuration
 
-Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server's `.env` to enable live catalogue search. Never place the service-role key in a mobile app or browser bundle. Set `RIVO_ENGINE_API_KEY` for remote access; production refuses to start without it. Remote app servers send it as `X-Rivo-Engine-Key`.
+Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server's `.env` to enable live catalogue search. Set `IMAGE_SOURCE_ALLOWED_HOSTS` to a comma-separated allowlist of exact HTTPS image-host names before using URL collection. Never place the service-role key in a mobile app or browser bundle. Set `RIVO_ENGINE_API_KEY` for remote access; production refuses to start without it. Remote app servers send it as `X-Rivo-Engine-Key`.
 
 ## API
 
@@ -56,6 +57,7 @@ Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server's `.env` to ena
 | POST | `/api/v1/matches` | Match one imported/vendor product against the master catalogue |
 | POST | `/api/v1/matches/batch` | Match up to 500 imported products in one request |
 | POST | `/api/v1/imports/csv` | Parse a wholesaler CSV and suggest master-product matches |
+| POST | `/api/v1/images/collect-url` | Download an image from an allowlisted HTTPS URL into staging |
 | POST | `/api/v1/images/candidates` | Upload/process an image candidate |
 | POST | `/api/v1/images/candidates/batch` | Upload up to 100 loose image files |
 | GET | `/api/v1/images/candidates` | List staged candidates |
