@@ -45,6 +45,8 @@ To run tests and lint locally:
 
 Sample synthetic wholesaler file: [examples/wholesaler_demo.csv](examples/wholesaler_demo.csv).
 
+Application integration contract: [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md).
+
 API docs: http://127.0.0.1:8000/docs
 
 ## Configuration
