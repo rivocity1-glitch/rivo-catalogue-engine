@@ -1,4 +1,5 @@
 from dataclasses import asdict, dataclass
+
 from rapidfuzz import fuzz
 
 from app.services.normalization import normalize_barcode, normalize_product_name, normalize_text
@@ -18,6 +19,8 @@ class MatchCandidate:
 def _candidate_score(query: dict, product: dict, aliases: list[str]) -> MatchCandidate | None:
     query_name = normalize_product_name(query.get("name"))
     product_name = normalize_product_name(product.get("name"))
+    query_pack = normalize_product_name(query.get("weight") or query.get("name"))
+    product_pack = normalize_product_name(product.get("weight") or product.get("name"))
     reasons: list[str] = []
     score = 0
     match_type = "fuzzy"
@@ -37,8 +40,8 @@ def _candidate_score(query: dict, product: dict, aliases: list[str]) -> MatchCan
             score, match_type = 96, "exact_name"
             reasons.append("Normalized product names match")
         else:
-            alias_scores = [(fuzz.ratio(query_name.normalized, normalize_text(a)), a) for a in aliases if a]
-            best_alias = max(alias_scores, default=(0, ""))[0]
+            alias_scores = [fuzz.ratio(query_name.normalized, normalize_text(a)) for a in aliases if a]
+            best_alias = max(alias_scores, default=0)
             name_score = fuzz.ratio(query_name.normalized, product_name.normalized) if query_name.normalized else 0
             token_score = fuzz.token_set_ratio(query_name.normalized, product_name.normalized) if query_name.normalized else 0
             score = round(max(name_score, token_score * 0.97, best_alias))
@@ -54,8 +57,8 @@ def _candidate_score(query: dict, product: dict, aliases: list[str]) -> MatchCan
                 else:
                     score = max(0, score - 12)
                     reasons.append("Brand differs")
-            if query_name.pack_value is not None and product_name.pack_value is not None:
-                if query_name.pack_value == product_name.pack_value and query_name.pack_unit == product_name.pack_unit:
+            if query_pack.pack_value is not None and product_pack.pack_value is not None:
+                if query_pack.pack_value == product_pack.pack_value and query_pack.pack_unit == product_pack.pack_unit:
                     score = min(100, score + 5)
                     reasons.append("Pack size matches")
                 else:
