@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.datastructures import Headers
+import httpx
 
 from app.core.config import get_settings
 from app.core.security import require_admin_api_key
@@ -25,6 +26,16 @@ from app.services.supabase_catalogue import CatalogueNotConfigured, SupabaseCata
 
 router = APIRouter(prefix="/api/v1/images", tags=["image candidates"], dependencies=[Depends(require_admin_api_key)])
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
+
+class ProductImageDiscoveryRequest(BaseModel):
+    product_id: str = Field(min_length=1, max_length=100)
+    limit: int = Field(default=6, ge=1, le=10)
+
+
+class ProductImageDiscoveryBatchRequest(BaseModel):
+    product_ids: list[str] = Field(min_length=1, max_length=100)
+    limit_per_product: int = Field(default=3, ge=1, le=6)
 
 
 class ImageUrlBatchRequest(BaseModel):
@@ -85,6 +96,147 @@ async def _stage_image(
         },
     })
     return {"candidate": candidate, "near_duplicate": near_duplicate, "duplicate": False}
+
+
+
+async def _discover_open_food_facts(product: dict, limit: int) -> dict:
+    """Fetch barcode-matched product images from Open Food Facts; never approves them."""
+    barcode = re.sub(r"[^0-9]", "", str(product.get("barcode") or ""))
+    if not barcode:
+        return {"provider": "open_food_facts", "status": "skipped", "reason": "Product has no barcode."}
+
+    api_url = "https://world.openfoodfacts.org/api/v2/product/" + barcode
+    params = {"fields": "code,status,product_name,brands,image_front_url,image_url,selected_images"}
+    try:
+        async with httpx.AsyncClient(
+            timeout=12.0,
+            follow_redirects=False,
+            headers={"User-Agent": "RivoCityCatalogue/1.0 (product-image-discovery)"},
+        ) as client:
+            response = await client.get(api_url, params=params)
+            response.raise_for_status()
+            payload = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        return {"provider": "open_food_facts", "status": "failed", "reason": str(exc)[:240]}
+
+    if payload.get("status") != 1 or not isinstance(payload.get("product"), dict):
+        return {"provider": "open_food_facts", "status": "not_found", "barcode": barcode}
+
+    off_product = payload["product"]
+    returned_code = re.sub(r"[^0-9]", "", str(off_product.get("code") or payload.get("code") or ""))
+    if returned_code != barcode:
+        return {"provider": "open_food_facts", "status": "rejected", "reason": "Barcode did not match."}
+
+    urls: list[str] = []
+    for candidate in (off_product.get("image_front_url"), off_product.get("image_url")):
+        if isinstance(candidate, str) and candidate and candidate not in urls:
+            urls.append(candidate)
+    selected = off_product.get("selected_images")
+    if isinstance(selected, dict):
+        for view in ("front", "ingredients", "nutrition", "packaging"):
+            entry = selected.get(view)
+            if isinstance(entry, dict) and isinstance(entry.get("display"), dict):
+                display = entry["display"]
+                candidate = display.get("en") or next(iter(display.values()), None)
+                if isinstance(candidate, str) and candidate and candidate not in urls:
+                    urls.append(candidate)
+
+    settings = get_settings()
+    allowed_hosts = {
+        host.strip().casefold()
+        for host in settings.image_source_allowed_hosts.split(",")
+        if host.strip()
+    }
+    allowed_hosts.add("images.openfoodfacts.org")
+    results = []
+    for image_url in urls[:limit]:
+        try:
+            raw, content_type, filename = await download_authorized_image(
+                url=image_url,
+                allowed_hosts=allowed_hosts,
+                max_bytes=settings.max_image_upload_bytes,
+                timeout_seconds=settings.image_source_timeout_seconds,
+            )
+            upload = UploadFile(
+                file=io.BytesIO(raw),
+                filename=filename,
+                headers=Headers({"content-type": content_type}),
+            )
+            result = await _stage_image(
+                upload,
+                source="open_food_facts",
+                source_url=image_url,
+                rights_status="unknown",
+                rights_note=(
+                    "Open Food Facts candidate. Verify image-specific licence and attribution "
+                    "requirements before commercial publication."
+                ),
+                suggested_product_id=str(product["id"]),
+            )
+            results.append(result)
+        except (ValueError, HTTPException, httpx.HTTPError) as exc:
+            results.append({"source_url": image_url, "error": str(exc)[:240]})
+
+    return {
+        "provider": "open_food_facts",
+        "status": "completed" if results else "no_images",
+        "barcode": barcode,
+        "product_name": off_product.get("product_name"),
+        "source_page_url": "https://world.openfoodfacts.org/product/" + barcode,
+        "results": results,
+        "staged": sum(1 for item in results if item.get("candidate")),
+        "duplicates": sum(1 for item in results if item.get("duplicate")),
+        "failed": sum(1 for item in results if item.get("error")),
+    }
+
+
+@router.post("/discover", status_code=200)
+async def discover_product_images(payload: ProductImageDiscoveryRequest) -> dict:
+    """Discover candidate images from free, barcode-indexed product data."""
+    try:
+        catalogue = SupabaseCatalogue()
+        product = await catalogue.fetch_product_by_id(payload.product_id)
+    except CatalogueNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Catalogue lookup failed: " + str(exc)[:300]) from exc
+    if not product:
+        raise HTTPException(status_code=404, detail="Master product was not found.")
+    source_result = await _discover_open_food_facts(product, payload.limit)
+    return {
+        "product": {
+            "id": product.get("id"),
+            "name": product.get("name"),
+            "brand": product.get("brand"),
+            "barcode": product.get("barcode"),
+        },
+        "sources": [source_result],
+        "staged": source_result.get("staged", 0),
+        "duplicates": source_result.get("duplicates", 0),
+        "failed": source_result.get("failed", 0),
+        "message": "Candidates are staged for Admin review only. No image was approved or published.",
+    }
+
+
+@router.post("/discover/batch", status_code=200)
+async def discover_product_images_batch(payload: ProductImageDiscoveryBatchRequest) -> dict:
+    """Process up to 100 master products sequentially to respect free-source limits."""
+    results = []
+    for product_id in payload.product_ids:
+        try:
+            result = await discover_product_images(
+                ProductImageDiscoveryRequest(product_id=product_id, limit=payload.limit_per_product)
+            )
+            results.append(result)
+        except HTTPException as exc:
+            results.append({"product_id": product_id, "error": exc.detail, "status_code": exc.status_code})
+    return {
+        "processed": len(results),
+        "staged": sum(item.get("staged", 0) for item in results),
+        "duplicates": sum(item.get("duplicates", 0) for item in results),
+        "failed": sum(item.get("failed", 0) + (1 if item.get("error") else 0) for item in results),
+        "results": results,
+    }
 
 
 @router.post("/collect-url", status_code=201)
