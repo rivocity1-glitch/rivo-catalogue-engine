@@ -113,6 +113,14 @@ async def discover_product_images(payload: ProductImageDiscoveryRequest) -> dict
                 rights_status="unknown",
                 rights_note="Automatically discovered. Admin must verify usage rights before approval.",
                 suggested_product_id=payload.product_id,
+                metadata_extra={
+                    "discovery_title": str(result.get("title") or "")[:240],
+                    "source_page_url": str(result.get("link") or "")[:1000],
+                    "product_name": str(product.get("name") or "")[:240],
+                    "product_brand": str(product.get("brand") or "")[:120],
+                    "original_width": result.get("original_width"),
+                    "original_height": result.get("original_height"),
+                },
             )
             if candidate_result.get("candidate"):
                 staged.append({
@@ -158,6 +166,7 @@ async def _stage_image(
     rights_status: str,
     rights_note: str | None,
     suggested_product_id: str | None,
+    metadata_extra: dict | None = None,
 ) -> dict:
     if file.content_type not in ALLOWED_CONTENT_TYPES:
         raise HTTPException(status_code=415, detail="Only JPEG, PNG, and WebP images are accepted.")
@@ -199,6 +208,7 @@ async def _stage_image(
         "metadata": {
             "original_content_type": file.content_type,
             "near_duplicate_id": near_duplicate["id"] if near_duplicate else None,
+            **(metadata_extra or {}),
         },
     })
     return {"candidate": candidate, "near_duplicate": near_duplicate, "duplicate": False}
@@ -435,6 +445,19 @@ async def suggest_candidate_product_match(candidate_id: str) -> dict:
         products = await catalogue.fetch_products(limit=10000)
         aliases = await catalogue.fetch_aliases()
         matches = rank_matches({"name": query_name}, products, aliases, 10)
+        linked_product_id = candidate.get("suggested_product_id")
+        if linked_product_id:
+            linked_product = await catalogue.fetch_product_by_id(str(linked_product_id))
+            if linked_product:
+                linked_match = {
+                    "product_id": linked_product["id"],
+                    "name": linked_product.get("name") or "",
+                    "brand": linked_product.get("brand"),
+                    "confidence": 100,
+                    "match_type": "discovery_product",
+                    "reasons": ["Image discovery was requested for this exact master product."],
+                }
+                matches = [linked_match] + [item for item in matches if item.get("product_id") != linked_product_id]
         return {
             "candidate_id": candidate_id,
             "filename_query": query_name,
