@@ -12,6 +12,7 @@ Standalone Python service for RivoCity catalogue search, product normalization, 
 - Local SQLite staging queue for image candidates (temporary workflow data only).
 - Candidate review metadata, image retrieval, and filename-based product suggestions.
 - ZIP archive inspection and ingestion (up to 100 images per archive).
+- Product-aware automatic image discovery through SerpAPI Google Images; results are downloaded, processed, deduplicated and staged against the exact master product for Admin review.
 - Image URL collection from explicitly allowlisted HTTPS hosts, with redirect blocking and public-IP checks.
 - CSV wholesaler import parsing and bulk matching, including exact image-filename association to staged candidates.
 - Role-specific API keys for Admin, Vendor and Customer operations.
@@ -25,7 +26,8 @@ Standalone Python service for RivoCity catalogue search, product normalization, 
 - Live Supabase schema, RLS and Storage policy verification.
 - Production Engine deployment and secret configuration.
 - Full end-to-end verification across Admin, Vendor Portal, Customer App and Supabase.
-- Automatic website crawling is not enabled. URL collection downloads only user-supplied image URLs from explicitly allowlisted hosts.
+- Automatic image discovery uses the SerpAPI Google Images API; it does not crawl websites directly. Search results remain unapproved until an Admin verifies the exact product and image usage rights.
+- URL collection downloads only user-supplied image URLs from explicitly allowlisted hosts.
 - In-service 7z extraction is not enabled. Extract with 7-Zip and use the included PowerShell script to create ZIP batches.
 
 The Engine does not create a second permanent product catalogue. Supabase remains the source of truth for master products, aliases and published image metadata. The Engine's SQLite database is only a local image-candidate staging queue.
@@ -63,7 +65,7 @@ API docs: http://127.0.0.1:8000/docs
 
 ## Configuration
 
-Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the Engine server's `.env` to enable catalogue reads and image-candidate product validation. Set `MASTER_IMAGE_BUCKET=product-images` to the existing Rivo Admin image bucket. The diagnostics endpoint checks the required table columns and whether the configured bucket is public. Set `IMAGE_SOURCE_ALLOWED_HOSTS` to a comma-separated allowlist of exact HTTPS image-host names before using URL collection.
+Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the Engine server's `.env` to enable catalogue reads and image-candidate product validation. Set `MASTER_IMAGE_BUCKET=product-images` to the existing Rivo Admin image bucket. The diagnostics endpoint checks the required table columns and whether the configured bucket is public. Set `IMAGE_SOURCE_ALLOWED_HOSTS` to a comma-separated allowlist of exact HTTPS image-host names before using manual URL collection. Set `SERPAPI_API_KEY` to enable automatic product image discovery after a product is created in Admin. Discovery candidates are always staged with unknown rights and must be reviewed by an Admin.
 
 Use separate server-side keys:
 - `RIVO_ENGINE_ADMIN_KEY` for image ingestion, review and diagnostics.
@@ -86,7 +88,7 @@ Production requires an Admin key or the shared fallback. Trusted backends send t
 | POST | `/api/v1/matches` | Match one imported/vendor product against the master catalogue |
 | POST | `/api/v1/matches/batch` | Match up to 500 imported products in one request |
 | POST | `/api/v1/imports/csv` | Parse a wholesaler CSV and suggest master-product matches |
-| POST | `/api/v1/images/collect-url` | Download one image from an allowlisted HTTPS URL into staging |
+| POST | `/api/v1/images/discover` | Search images for an existing master product and stage candidates for Admin review |\n| POST | `/api/v1/images/collect-url` | Download one image from an allowlisted HTTPS URL into staging |
 | POST | `/api/v1/images/collect-urls` | Download up to 100 allowlisted image URLs in one batch |
 | POST | `/api/v1/images/candidates` | Upload/process an image candidate |
 | POST | `/api/v1/images/candidates/batch` | Upload up to 100 loose image files |
