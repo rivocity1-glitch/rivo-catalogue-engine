@@ -12,6 +12,7 @@ Standalone Python service for RivoCity catalogue search, product normalization, 
 - Local SQLite staging queue for image candidates (temporary workflow data only).
 - Candidate review metadata, image retrieval, and filename-based product suggestions.
 - ZIP archive inspection and ingestion (up to 100 images per archive).
+- Free image discovery from Open Food Facts (exact barcode match) and Wikimedia Commons (product-name search), with candidate staging and Admin review.
 - Image URL collection from explicitly allowlisted HTTPS hosts, with redirect blocking and public-IP checks.
 - CSV wholesaler import parsing and bulk matching, including exact image-filename association to staged candidates.
 - Role-specific API keys for Admin, Vendor and Customer operations.
@@ -63,7 +64,7 @@ API docs: http://127.0.0.1:8000/docs
 
 ## Configuration
 
-Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the Engine server's `.env` to enable catalogue reads and image-candidate product validation. Set `MASTER_IMAGE_BUCKET=product-images` to the existing Rivo Admin image bucket. The diagnostics endpoint checks the required table columns and whether the configured bucket is public. Set `IMAGE_SOURCE_ALLOWED_HOSTS` to a comma-separated allowlist of exact HTTPS image-host names before using URL collection.
+Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the Engine server's `.env` to enable catalogue reads and image-candidate product validation. Set `MASTER_IMAGE_BUCKET=product-images` to the existing Rivo Admin image bucket. The diagnostics endpoint checks the required table columns and whether the configured bucket is public. Set `IMAGE_SOURCE_ALLOWED_HOSTS` to a comma-separated allowlist of exact HTTPS image-host names before using URL collection. Open Food Facts and Wikimedia Commons image hosts are allowlisted by their discovery adapters; no SerpAPI key or paid search API is required.
 
 Use separate server-side keys:
 - `RIVO_ENGINE_ADMIN_KEY` for image ingestion, review and diagnostics.
@@ -86,6 +87,8 @@ Production requires an Admin key or the shared fallback. Trusted backends send t
 | POST | `/api/v1/matches` | Match one imported/vendor product against the master catalogue |
 | POST | `/api/v1/matches/batch` | Match up to 500 imported products in one request |
 | POST | `/api/v1/imports/csv` | Parse a wholesaler CSV and suggest master-product matches |
+| POST | `/api/v1/images/discover` | Discover candidates for one product using free Open Food Facts and Wikimedia Commons sources |
+| POST | `/api/v1/images/discover/batch` | Discover candidates for up to 100 master products per request |
 | POST | `/api/v1/images/collect-url` | Download one image from an allowlisted HTTPS URL into staging |
 | POST | `/api/v1/images/collect-urls` | Download up to 100 allowlisted image URLs in one batch |
 | POST | `/api/v1/images/candidates` | Upload/process an image candidate |

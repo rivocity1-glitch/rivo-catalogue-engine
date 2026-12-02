@@ -78,3 +78,22 @@ A candidate can be approved for controlled export only when:
 - Usage rights are marked as licensed, permission granted, public domain, or an internal asset.
 
 Approval requires a real master product ID, an existing candidate file, a recorded source, an allowed rights status, and a rights evidence note. This approval currently updates only the local staging queue. It does not publish to Supabase.
+
+
+## Discover images for a master product (no paid search API)
+
+The Engine looks up the master product in Supabase, reads its barcode, queries Open Food Facts by exact barcode and Wikimedia Commons by brand/product text, safely downloads available candidates, and stages them against that exact master product. Products without a barcode or products not found in Open Food Facts return a clear skipped/not-found result.
+
+    $headers = @{ "X-Rivo-Engine-Key" = "YOUR_ADMIN_KEY" }
+    $body = @{ product_id = "MASTER_PRODUCT_UUID"; limit = 6 } | ConvertTo-Json
+    Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/images/discover" -Headers $headers -ContentType "application/json" -Body $body
+
+Bulk discovery accepts up to 100 master product IDs per request:
+
+    $body = @{
+      product_ids = @("MASTER_PRODUCT_ID_1", "MASTER_PRODUCT_ID_2")
+      limit_per_product = 3
+    } | ConvertTo-Json
+    Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/images/discover/batch" -Headers $headers -ContentType "application/json" -Body $body
+
+Open Food Facts is primarily useful for packaged food/drink products with barcodes. Wikimedia Commons provides a free, licence-labelled fallback for broader product-name searches, but its catalogue is not comprehensive and may return irrelevant results. Images from both sources remain rights_status=unknown and pending until an Admin verifies exact product identity, image-specific licence and attribution requirements. Neither source guarantees coverage for every electronics, stationery, toy, or regional product.
