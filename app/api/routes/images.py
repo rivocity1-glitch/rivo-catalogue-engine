@@ -8,11 +8,10 @@ import uuid
 import zipfile
 from pathlib import Path
 
-import httpx
-
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+import httpx
 from starlette.background import BackgroundTask
 from starlette.datastructures import Headers
 
