@@ -12,6 +12,7 @@ Standalone Python service for RivoCity catalogue search, product normalization, 
 - Local SQLite staging queue for image candidates (temporary workflow data only).
 - Candidate review metadata, image retrieval, and filename-based product suggestions.
 - ZIP archive inspection and ingestion (up to 100 images per archive).
+- Free barcode-based image discovery from Open Food Facts, with exact barcode verification and Admin review.
 - Image URL collection from explicitly allowlisted HTTPS hosts, with redirect blocking and public-IP checks.
 - CSV wholesaler import parsing and bulk matching, including exact image-filename association to staged candidates.
 - Role-specific API keys for Admin, Vendor and Customer operations.
@@ -63,7 +64,7 @@ API docs: http://127.0.0.1:8000/docs
 
 ## Configuration
 
-Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the Engine server's `.env` to enable catalogue reads and image-candidate product validation. Set `MASTER_IMAGE_BUCKET=product-images` to the existing Rivo Admin image bucket. The diagnostics endpoint checks the required table columns and whether the configured bucket is public. Set `IMAGE_SOURCE_ALLOWED_HOSTS` to a comma-separated allowlist of exact HTTPS image-host names before using URL collection.
+Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the Engine server's `.env` to enable catalogue reads and image-candidate product validation. Set `MASTER_IMAGE_BUCKET=product-images` to the existing Rivo Admin image bucket. The diagnostics endpoint checks the required table columns and whether the configured bucket is public. Set `IMAGE_SOURCE_ALLOWED_HOSTS` to a comma-separated allowlist of exact HTTPS image-host names before using URL collection. Open Food Facts image hosting is allowlisted by the discovery adapter; no SerpAPI key or paid search API is required.
 
 Use separate server-side keys:
 - `RIVO_ENGINE_ADMIN_KEY` for image ingestion, review and diagnostics.
