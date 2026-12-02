@@ -87,6 +87,8 @@ Production requires an Admin key or the shared fallback. Trusted backends send t
 | POST | `/api/v1/matches` | Match one imported/vendor product against the master catalogue |
 | POST | `/api/v1/matches/batch` | Match up to 500 imported products in one request |
 | POST | `/api/v1/imports/csv` | Parse a wholesaler CSV and suggest master-product matches |
+| POST | `/api/v1/images/discover` | Discover candidates for one product using free Open Food Facts and Wikimedia Commons sources |
+| POST | `/api/v1/images/discover/batch` | Discover candidates for up to 100 master products per request |
 | POST | `/api/v1/images/collect-url` | Download one image from an allowlisted HTTPS URL into staging |
 | POST | `/api/v1/images/collect-urls` | Download up to 100 allowlisted image URLs in one batch |
 | POST | `/api/v1/images/candidates` | Upload/process an image candidate |
