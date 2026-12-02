@@ -10,6 +10,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+import httpx
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.datastructures import Headers
@@ -32,6 +33,122 @@ class ImageUrlBatchRequest(BaseModel):
     source: str | None = None
     rights_status: str = "unknown"
     rights_note: str | None = None
+
+
+class ProductImageDiscoveryRequest(BaseModel):
+    product_id: str = Field(min_length=1, max_length=100)
+    limit: int = Field(default=6, ge=1, le=10)
+
+
+@router.post("/discover", status_code=201)
+async def discover_product_images(payload: ProductImageDiscoveryRequest) -> dict:
+    """Search the web for images for one existing master product and stage review candidates."""
+    settings = get_settings()
+    if not settings.serpapi_api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Automatic image discovery is not configured. Set SERPAPI_API_KEY in the Engine environment.",
+        )
+    try:
+        catalogue = SupabaseCatalogue()
+        product = await catalogue.fetch_product_by_id(payload.product_id)
+    except CatalogueNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not load master product: {exc}") from exc
+    if not product:
+        raise HTTPException(status_code=404, detail="Master product not found.")
+
+    parts = [
+        str(product.get("brand") or ""),
+        str(product.get("name") or ""),
+        str(product.get("weight") or ""),
+        "product packaging",
+    ]
+    query = " ".join(part.strip() for part in parts if part.strip())
+    try:
+        async with httpx.AsyncClient(timeout=25.0, follow_redirects=False, trust_env=False) as client:
+            response = await client.get(
+                "https://serpapi.com/search.json",
+                params={
+                    "engine": "google_images",
+                    "q": query,
+                    "api_key": settings.serpapi_api_key,
+                    "ijn": "0",
+                },
+            )
+        response.raise_for_status()
+        search_data = response.json()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Image search provider failed: {exc}") from exc
+
+    image_results = search_data.get("images_results") or []
+    staged = []
+    skipped = []
+    seen_urls: set[str] = set()
+    for result in image_results:
+        if len(staged) >= payload.limit:
+            break
+        image_url = str(result.get("original") or "").strip()
+        if not image_url or image_url in seen_urls:
+            continue
+        seen_urls.add(image_url)
+        try:
+            raw, content_type, filename = await download_authorized_image(
+                url=image_url,
+                allowed_hosts=None,
+                max_bytes=settings.max_image_upload_bytes,
+                timeout_seconds=settings.image_source_timeout_seconds,
+            )
+            source_name = str(result.get("source") or "Web image result")[:160]
+            upload = UploadFile(
+                file=io.BytesIO(raw),
+                filename=filename or f"product-image-{len(staged) + 1}.jpg",
+                headers=Headers({"content-type": content_type}),
+            )
+            candidate_result = await _stage_image(
+                upload,
+                source=f"Google Images via SerpAPI — {source_name}",
+                source_url=image_url,
+                rights_status="unknown",
+                rights_note="Automatically discovered. Admin must verify usage rights before approval.",
+                suggested_product_id=payload.product_id,
+            )
+            if candidate_result.get("candidate"):
+                staged.append({
+                    "title": str(result.get("title") or "")[:240],
+                    "source_page_url": result.get("link"),
+                    "width": result.get("original_width"),
+                    "height": result.get("original_height"),
+                    **candidate_result,
+                })
+            elif candidate_result.get("duplicate"):
+                skipped.append({
+                    "title": str(result.get("title") or "")[:240],
+                    "reason": "Duplicate image already exists in the review queue.",
+                    "existing_candidate": candidate_result.get("existing_candidate"),
+                })
+        except Exception as exc:
+            skipped.append({
+                "title": str(result.get("title") or "")[:240],
+                "reason": str(exc)[:300],
+            })
+
+    return {
+        "product": {
+            "id": product["id"],
+            "name": product.get("name"),
+            "brand": product.get("brand"),
+            "weight": product.get("weight"),
+        },
+        "query": query,
+        "provider_results": len(image_results),
+        "staged": len(staged),
+        "skipped": len(skipped),
+        "candidates": staged,
+        "skipped_results": skipped,
+        "message": "Images are staged for Admin review only. Nothing has been approved or published.",
+    }
 
 
 async def _stage_image(
