@@ -1,3 +1,4 @@
+import asyncio
 import csv
 import io
 import mimetypes
@@ -221,15 +222,18 @@ async def discover_product_images(payload: ProductImageDiscoveryRequest) -> dict
 @router.post("/discover/batch", status_code=200)
 async def discover_product_images_batch(payload: ProductImageDiscoveryBatchRequest) -> dict:
     """Process up to 100 master products sequentially to respect free-source limits."""
-    results = []
-    for product_id in payload.product_ids:
-        try:
-            result = await discover_product_images(
-                ProductImageDiscoveryRequest(product_id=product_id, limit=payload.limit_per_product)
-            )
-            results.append(result)
-        except HTTPException as exc:
-            results.append({"product_id": product_id, "error": exc.detail, "status_code": exc.status_code})
+    semaphore = asyncio.Semaphore(3)
+
+    async def process_one(product_id: str) -> dict:
+        async with semaphore:
+            try:
+                return await discover_product_images(
+                    ProductImageDiscoveryRequest(product_id=product_id, limit=payload.limit_per_product)
+                )
+            except HTTPException as exc:
+                return {"product_id": product_id, "error": exc.detail, "status_code": exc.status_code}
+
+    results = await asyncio.gather(*(process_one(product_id) for product_id in payload.product_ids))
     return {
         "processed": len(results),
         "staged": sum(item.get("staged", 0) for item in results),
