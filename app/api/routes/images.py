@@ -101,6 +101,106 @@ async def _stage_image(
 
 
 
+async def _discover_wikimedia_commons(product: dict, limit: int) -> dict:
+    """Search Wikimedia Commons for openly documented image candidates."""
+    terms = " ".join(
+        str(value).strip()
+        for value in (product.get("brand"), product.get("name"), product.get("weight"))
+        if value and str(value).strip()
+    )
+    if not terms:
+        return {"provider": "wikimedia_commons", "status": "skipped", "reason": "Product has no searchable name."}
+    try:
+        async with httpx.AsyncClient(
+            timeout=15.0,
+            follow_redirects=False,
+            headers={"User-Agent": "RivoCityCatalogue/1.0 (product-image-discovery)"},
+        ) as client:
+            response = await client.get(
+                "https://commons.wikimedia.org/w/api.php",
+                params={
+                    "action": "query",
+                    "generator": "search",
+                    "gsrsearch": "filetype:bitmap " + terms,
+                    "gsrnamespace": "6",
+                    "gsrlimit": str(min(limit, 5)),
+                    "prop": "imageinfo",
+                    "iiprop": "url|extmetadata",
+                    "iiurlwidth": "1200",
+                    "format": "json",
+                },
+            )
+            response.raise_for_status()
+            payload = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        return {"provider": "wikimedia_commons", "status": "failed", "reason": str(exc)[:240]}
+
+    pages = (payload.get("query") or {}).get("pages") or {}
+    settings = get_settings()
+    allowed_hosts = {
+        host.strip().casefold()
+        for host in settings.image_source_allowed_hosts.split(",")
+        if host.strip()
+    }
+    allowed_hosts.add("upload.wikimedia.org")
+    results = []
+    for page in list(pages.values())[:limit]:
+        info_list = page.get("imageinfo") or []
+        if not info_list:
+            continue
+        info = info_list[0]
+        image_url = info.get("thumburl") or info.get("url")
+        if not isinstance(image_url, str) or not image_url:
+            continue
+        metadata = info.get("extmetadata") or {}
+        def meta_value(key: str) -> str:
+            value = metadata.get(key) or {}
+            return str(value.get("value") or "").strip()[:300] if isinstance(value, dict) else ""
+        license_name = meta_value("LicenseShortName") or "Not specified"
+        license_url = meta_value("LicenseUrl")
+        artist = meta_value("Artist") or "Not specified"
+        file_title = str(page.get("title") or "Wikimedia Commons file")
+        try:
+            raw, content_type, filename = await download_authorized_image(
+                url=image_url,
+                allowed_hosts=allowed_hosts,
+                max_bytes=settings.max_image_upload_bytes,
+                timeout_seconds=settings.image_source_timeout_seconds,
+            )
+            upload = UploadFile(
+                file=io.BytesIO(raw),
+                filename=filename,
+                headers=Headers({"content-type": content_type}),
+            )
+            result = await _stage_image(
+                upload,
+                source="wikimedia_commons",
+                source_url=image_url,
+                rights_status="unknown",
+                rights_note=(
+                    "Commons candidate; verify product identity and licence before commercial use. "
+                    + "Licence: " + license_name + ". Creator: " + artist
+                    + (". Licence URL: " + license_url if license_url else "")
+                ),
+                suggested_product_id=str(product["id"]),
+            )
+            result["commons_file_title"] = file_title
+            result["license_name"] = license_name
+            result["license_url"] = license_url
+            results.append(result)
+        except (ValueError, HTTPException, httpx.HTTPError) as exc:
+            results.append({"file_title": file_title, "source_url": image_url, "error": str(exc)[:240]})
+    return {
+        "provider": "wikimedia_commons",
+        "status": "completed" if results else "no_images",
+        "query": terms,
+        "results": results,
+        "staged": sum(1 for item in results if item.get("candidate")),
+        "duplicates": sum(1 for item in results if item.get("duplicate")),
+        "failed": sum(1 for item in results if item.get("error")),
+    }
+
+
 async def _discover_open_food_facts(product: dict, limit: int) -> dict:
     """Fetch barcode-matched product images from Open Food Facts; never approves them."""
     barcode = re.sub(r"[^0-9]", "", str(product.get("barcode") or ""))
@@ -204,7 +304,10 @@ async def discover_product_images(payload: ProductImageDiscoveryRequest) -> dict
         raise HTTPException(status_code=502, detail="Catalogue lookup failed: " + str(exc)[:300]) from exc
     if not product:
         raise HTTPException(status_code=404, detail="Master product was not found.")
-    source_result = await _discover_open_food_facts(product, payload.limit)
+    source_results = await asyncio.gather(
+        _discover_open_food_facts(product, payload.limit),
+        _discover_wikimedia_commons(product, min(payload.limit, 5)),
+    )
     return {
         "product": {
             "id": product.get("id"),
@@ -212,10 +315,10 @@ async def discover_product_images(payload: ProductImageDiscoveryRequest) -> dict
             "brand": product.get("brand"),
             "barcode": product.get("barcode"),
         },
-        "sources": [source_result],
-        "staged": source_result.get("staged", 0),
-        "duplicates": source_result.get("duplicates", 0),
-        "failed": source_result.get("failed", 0),
+        "sources": source_results,
+        "staged": sum(item.get("staged", 0) for item in source_results),
+        "duplicates": sum(item.get("duplicates", 0) for item in source_results),
+        "failed": sum(item.get("failed", 0) for item in source_results),
         "message": "Candidates are staged for Admin review only. No image was approved or published.",
     }
 
