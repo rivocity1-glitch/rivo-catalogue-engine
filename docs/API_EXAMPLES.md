@@ -1,5 +1,15 @@
 # API Examples
 
+## Automatically discover images for a master product
+
+Configure `SERPAPI_API_KEY` in the Engine `.env`, restart the Engine, then call:
+
+    $headers = @{ "X-Rivo-Engine-Key" = "YOUR_ADMIN_KEY" }
+    $body = @{ product_id = "YOUR_EXISTING_UNIVERSAL_PRODUCT_UUID"; limit = 6 } | ConvertTo-Json
+    Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/images/discover" -Headers $headers -ContentType "application/json" -Body $body
+
+The Engine searches Google Images through SerpAPI using the product brand, name and pack size. It downloads and processes up to six candidates, associates each with the supplied master product ID, and leaves usage rights as `unknown`. Admin must inspect, select, verify usage rights and publish. Search-result presence is not a licence to reuse an image.
+
 Start the service locally with the PowerShell run script. Interactive API docs are available at http://127.0.0.1:8000/docs.
 
 Send the matching role key as X-Rivo-Engine-Key: Admin for image collection/review and diagnostics, Vendor for CSV import and product matching, and Customer for catalogue search. The shared RIVO_ENGINE_API_KEY is a compatibility fallback.
