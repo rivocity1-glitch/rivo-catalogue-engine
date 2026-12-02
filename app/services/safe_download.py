@@ -10,7 +10,7 @@ import httpx
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 
 
-def validate_source_url(url: str, allowed_hosts: set[str]) -> tuple[str, str]:
+def validate_source_url(url: str, allowed_hosts: set[str] | None = None) -> tuple[str, str]:
     parsed = urlsplit(url)
     if parsed.scheme.lower() != "https":
         raise ValueError("Image source URLs must use HTTPS.")
@@ -19,7 +19,7 @@ def validate_source_url(url: str, allowed_hosts: set[str]) -> tuple[str, str]:
     if parsed.port not in {None, 443}:
         raise ValueError("Only standard HTTPS port 443 is allowed.")
     hostname = parsed.hostname.casefold().rstrip(".")
-    if hostname not in {host.casefold().rstrip(".") for host in allowed_hosts}:
+    if allowed_hosts is not None and hostname not in {host.casefold().rstrip(".") for host in allowed_hosts}:
         raise ValueError(f"Image source host is not allowlisted: {hostname}")
     filename = PurePosixPath(unquote(parsed.path)).name or "product-image"
     return hostname, filename[:180]
@@ -46,7 +46,7 @@ async def _resolve_public_host(hostname: str) -> None:
 
 async def download_authorized_image(
     url: str,
-    allowed_hosts: set[str],
+    allowed_hosts: set[str] | None,
     max_bytes: int,
     timeout_seconds: float = 15.0,
 ) -> tuple[bytes, str, str]:
