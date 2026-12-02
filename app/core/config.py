@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     image_size: int = 1000
     image_source_allowed_hosts: str = ""
     image_source_timeout_seconds: float = 15.0
+    serpapi_api_key: str | None = None
     master_image_bucket: str = "product-images"
 
     model_config = SettingsConfigDict(
